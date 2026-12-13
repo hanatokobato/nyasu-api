@@ -1,6 +1,7 @@
 import express from 'express';
 import * as cardsController from './../controllers/cardsController';
 import * as authController from './../controllers/authController';
+import * as translationsController from './../controllers/translationsController';
 
 const router = express.Router();
 
@@ -36,6 +37,10 @@ router
     authController.requireAdmin,
     cardsController.deleteCard
   );
+
+router
+  .route('/:id/translation')
+  .post(authController.protect, translationsController.createTranslation);
 
 router
   .route('/attachments')
