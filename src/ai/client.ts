@@ -47,6 +47,7 @@ const aiModel = (): string => {
 // attempt only: nothing retries, least of all after a 429 (SPEC.md).
 const chatCompletion = async (
   messages: ChatMessage[],
+  schemaName: string,
   schema: object
 ): Promise<string> => {
   const { baseUrl, model, apiKey } = aiSettings();
@@ -62,7 +63,7 @@ const chatCompletion = async (
       messages,
       response_format: {
         type: 'json_schema',
-        json_schema: { name: 'card_explanation', schema },
+        json_schema: { name: schemaName, schema },
       },
     }),
     signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
