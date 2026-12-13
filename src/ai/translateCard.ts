@@ -103,6 +103,7 @@ const translateCard = async (text: CardText): Promise<Explanation> => {
         content: JSON.stringify({ word: text.word, sentence: text.sentence }),
       },
     ],
+    'card_explanation',
     SCHEMA
   );
   return parseExplanation(content);
