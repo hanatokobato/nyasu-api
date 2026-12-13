@@ -1,4 +1,15 @@
 import { AppError } from '../utils/appError';
+import {
+  ANSWER_FIELDS,
+  ANSWER_PROPERTIES,
+  CardAnswer,
+  CardFields,
+  MAX_WORD,
+  WORD_TYPES,
+  hasMarkup,
+  marksTheWord,
+  toCardFields,
+} from './cardText';
 import { chatCompletion } from './client';
 
 // What the admin typed on the Thêm thẻ form. Only this text leaves the server.
@@ -7,58 +18,14 @@ export interface FillText {
   sentence: string; // '' when the admin typed none
 }
 
-// A draft of a card's `fields`, in the card's own shape (SPEC-card-fill.md).
-export interface CardFields {
-  word: string;
-  translate: string;
-  spelling: string;
-  example: { sentence: string; translate: string };
-}
-
-interface Answer {
-  word_type: string;
-  ipa: string;
-  meaning_vi: string;
-  example_en: string;
-  example_vi: string;
-}
-
-const WORD_TYPES = [
-  'n',
-  'v',
-  'adj',
-  'adv',
-  'prep',
-  'conj',
-  'pron',
-  'det',
-  'interj',
-  'phr',
-];
-
-const MAX_WORD = 60;
 const MAX_SENTENCE = 300;
-
-const FIELDS: (keyof Answer)[] = [
-  'word_type',
-  'ipa',
-  'meaning_vi',
-  'example_en',
-  'example_vi',
-];
 
 // Every field required: optional fields misbehave in Gemini's
 // OpenAI-compatible mode.
 const SCHEMA = {
   type: 'object',
-  properties: {
-    word_type: { type: 'string', enum: WORD_TYPES },
-    ipa: { type: 'string' },
-    meaning_vi: { type: 'string' },
-    example_en: { type: 'string' },
-    example_vi: { type: 'string' },
-  },
-  required: FIELDS,
+  properties: ANSWER_PROPERTIES,
+  required: ANSWER_FIELDS,
 };
 
 const INSTRUCTIONS = [
@@ -93,7 +60,7 @@ const fillText = (body: unknown): FillText => {
   return { word: typedWord, sentence: typedSentence };
 };
 
-const parseAnswer = (content: string): Answer => {
+const parseAnswer = (content: string): CardAnswer => {
   let answer: Record<string, unknown> | null;
   try {
     answer = JSON.parse(content);
@@ -102,15 +69,13 @@ const parseAnswer = (content: string): Answer => {
     // that failed the schema is never logged (SPEC.md).
     throw new AppError('The AI answer is not JSON.', 502);
   }
-  const parsed = {} as Answer;
-  for (const field of FIELDS) {
+  const parsed = {} as CardAnswer;
+  for (const field of ANSWER_FIELDS) {
     const value = answer?.[field];
     if (typeof value !== 'string' || value.trim() === '') {
       throw new AppError(`The AI answer has no ${field}.`, 502);
     }
-    // Card text reaches raw HTML on the review page, so markup is refused
-    // rather than left for a quick Lưu to store.
-    if (/[<>]/.test(value)) {
+    if (hasMarkup(value)) {
       throw new AppError(`The AI answer has markup in ${field}.`, 502);
     }
     parsed[field] = value.trim();
@@ -119,18 +84,6 @@ const parseAnswer = (content: string): Answer => {
     throw new AppError('The AI answer has an unknown word_type.', 502);
   }
   return parsed;
-};
-
-// The review page builds two quizzes from the **marks**: fillblank puts a blank
-// there, and translate puts the card's word there. So a sentence must mark
-// exactly one part, and that part must be the word, capitals aside.
-const marksTheWord = (sentence: string, word: string): boolean => {
-  const parts = sentence.split('**');
-  return (
-    parts.length === 3 &&
-    !parts.some((part) => part.includes('*')) &&
-    parts[1].toLowerCase() === word.toLowerCase()
-  );
 };
 
 // Throws only AppErrors: 503 when an AI_* setting is missing, 429 when the
@@ -158,16 +111,8 @@ const fillCard = async (text: FillText): Promise<CardFields> => {
       502
     );
   }
-  return {
-    word: text.word,
-    translate: `(${answer.word_type}) ${answer.meaning_vi}`,
-    spelling: answer.ipa,
-    example: {
-      // The admin's own sentence wins over whatever the AI sent back.
-      sentence: text.sentence || answer.example_en,
-      translate: answer.example_vi,
-    },
-  };
+  // The admin's own sentence wins over whatever the AI sent back.
+  return toCardFields(text.word, answer, text.sentence || answer.example_en);
 };
 
 export { fillCard, fillText };

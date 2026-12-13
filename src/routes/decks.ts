@@ -1,5 +1,6 @@
 import express from 'express';
 import * as decksController from '../controllers/decksController';
+import * as suggestionsController from '../controllers/suggestionsController';
 import * as authController from './../controllers/authController';
 
 const router = express.Router();
@@ -29,6 +30,14 @@ router
     authController.protect,
     authController.requireAdmin,
     decksController.deleteDeck
+  );
+
+router
+  .route('/:id/suggestions')
+  .post(
+    authController.protect,
+    authController.requireAdmin,
+    suggestionsController.createSuggestions
   );
 
 export { router as decksRouter };
