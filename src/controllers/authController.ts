@@ -11,17 +11,8 @@ const signToken = (id: string, email: string) => {
   });
 };
 
-const createSendToken = (
-  user: UserDoc,
-  statusCode: number,
-  req: Request,
-  res: Response
-) => {
+const createSendToken = (user: UserDoc, statusCode: number, res: Response) => {
   const token = signToken(user._id, user.email);
-
-  req.session = {
-    jwt: token,
-  };
 
   res.status(statusCode).json({
     success: true,
@@ -42,7 +33,7 @@ const signup = catchAsync(
       passwordConfirm,
     });
 
-    createSendToken(newUser, 201, req, res);
+    createSendToken(newUser, 201, res);
   }
 );
 
@@ -63,12 +54,12 @@ const login = catchAsync(
       return next(new AppError('Incorrect Email or Passowrd!', 401));
     }
 
-    createSendToken(user, 200, req, res);
+    createSendToken(user, 200, res);
   }
 );
 
+// Nothing to clear: tokens are stateless. Kept for the front end's logout.
 const logout = (req: Request, res: Response) => {
-  req.session = null;
   res.status(200).json({ success: true });
 };
 
@@ -84,8 +75,6 @@ const protect = catchAsync(
       req.headers.authorization.startsWith('Bearer')
     ) {
       token = req.headers.authorization.split(' ')[1];
-    } else if (req.session?.jwt) {
-      token = req.session.jwt;
     }
 
     if (!token) return next(new AppError('Please log in and try again!', 401));

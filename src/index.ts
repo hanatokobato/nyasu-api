@@ -3,7 +3,6 @@ dotenv.config({ path: './.env' });
 import morgan from 'morgan';
 import express, { Request, Response, NextFunction } from 'express';
 import { json } from 'body-parser';
-import cookieSession from 'cookie-session';
 
 import { decksRouter } from './routes/decks';
 import { errorHandler } from './middlewares/error-handler';
@@ -15,20 +14,12 @@ import { learningRouter } from './routes/learnings';
 import { authRouter } from './routes/auth';
 
 const app = express();
-app.set('trust proxy', 'loopback');
 app.use(express.static('files'));
 app.use(morgan('dev'));
 app.use(json());
 app.use(
-  cookieSession({
-    signed: false,
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 24 * 60 * 60 * 1000,
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : false,
-  })
-);
-app.use(
   cors({
+    // Needed while the front end sends its requests withCredentials.
     credentials: true,
     origin: process.env.CORS_ORIGIN?.split(' '),
   })
