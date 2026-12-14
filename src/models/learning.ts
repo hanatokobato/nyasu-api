@@ -23,9 +23,11 @@ const learningSchema = new mongoose.Schema(
     next_review_at: {
       type: Date,
     },
-    remember_times: {
+    level: {
       type: Number,
       required: true,
+      min: 1,
+      max: 5,
     },
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
@@ -48,4 +50,17 @@ learningSchema.index({ user_id: 1, card_id: 1 }, { unique: true });
 
 const Learning = mongoose.model('Learning', learningSchema);
 
-export { Learning };
+// Learnings saved before levels kept a running count in remember_times, which
+// the chart showed as level 1 for 1-10, level 2 for 11-20 and so on. Each keeps
+// that level, capped at 5, and its next review date. remember_times stays,
+// unused, so the old count is not lost. Matches nothing once done.
+const migrateRememberTimes = () =>
+  Learning.collection.updateMany({ level: { $exists: false } }, [
+    {
+      $set: {
+        level: { $min: [5, { $ceil: { $divide: ['$remember_times', 10] } }] },
+      },
+    },
+  ]);
+
+export { Learning, migrateRememberTimes };
