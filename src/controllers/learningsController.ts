@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { catchAsync } from '../utils/catchAsync';
 import { Learning } from '../models/learning';
+import { currentStreak, recordStudyDay } from '../models/studyStreak';
 import moment from 'moment';
 import { Card, CardDoc } from '../models/card';
 import { shuffle } from 'lodash';
@@ -57,6 +58,7 @@ const getLearnings = catchAsync(
     const upcoming = await Learning.findOne({ user_id: userId }, null, {
       sort: { next_review_at: 1 },
     });
+    const { streakDays, studiedToday } = await currentStreak(userId, current);
 
     res.status(200).json({
       success: true,
@@ -65,6 +67,8 @@ const getLearnings = catchAsync(
         curr_review_count: currReviewCount,
         wait_review_count: waitReviewCount,
         upcoming: upcoming?.next_review_at,
+        streak_days: streakDays,
+        studied_today: studiedToday,
       },
     });
   }
@@ -119,6 +123,9 @@ const addLearning = catchAsync(
     await Learning.insertMany(insertData, { ordered: false }).catch(
       (e: any) => {}
     );
+    if (insertData && insertData.length > 0) {
+      await recordStudyDay(req.currentUser!.id);
+    }
 
     res.status(201).json({
       success: true,
@@ -164,6 +171,7 @@ const updateLearnings = catchAsync(
     );
 
     await Learning.bulkSave(editedLearnings);
+    if (editedLearnings.length > 0) await recordStudyDay(req.currentUser!.id);
 
     res.status(200).json({
       success: true,
