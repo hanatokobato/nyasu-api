@@ -15,5 +15,6 @@ declare global {
 
   interface IJwtPayload extends IUserPayload {
     iat: number;
+    exp: number;
   }
 }
