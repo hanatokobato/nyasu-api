@@ -1,4 +1,6 @@
 import { User, UserDoc } from '../models/user';
+import { RevokedToken } from '../models/revokedToken';
+import { createHash } from 'crypto';
 import jwt, { Secret } from 'jsonwebtoken';
 import { promisify } from 'util';
 import { catchAsync } from '../utils/catchAsync';
@@ -22,6 +24,10 @@ const createSendToken = (user: UserDoc, statusCode: number, res: Response) => {
     },
   });
 };
+
+// Revoked tokens are stored hashed, so the list holds no emails or user ids.
+const hashToken = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
 
 const signup = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -58,10 +64,18 @@ const login = catchAsync(
   }
 );
 
-// Nothing to clear: tokens are stateless. Kept for the front end's logout.
-const logout = (req: Request, res: Response) => {
+// Revokes only the token of this request, which protect has already checked,
+// so the user's other browsers stay logged in.
+const logout = catchAsync(async (req: Request, res: Response) => {
+  const token = req.headers.authorization!.split(' ')[1];
+  const { exp } = jwt.decode(token) as IJwtPayload;
+  await RevokedToken.updateOne(
+    { token_hash: hashToken(token) },
+    { $setOnInsert: { expires_at: new Date(exp * 1000) } },
+    { upsert: true }
+  );
   res.status(200).json({ success: true });
-};
+});
 
 const currentUser = (req: Request, res: Response) => {
   res.status(200).json({ success: true, data: { user: req.currentUser } });
@@ -89,6 +103,10 @@ const protect = catchAsync(
       return next(
         new AppError('Invalid or expired token! Please log in again.', 401)
       );
+    }
+
+    if (await RevokedToken.exists({ token_hash: hashToken(token) })) {
+      return next(new AppError('Logged out! Please log in again.', 401));
     }
 
     const currentUser = await User.findById(decoded.id);
