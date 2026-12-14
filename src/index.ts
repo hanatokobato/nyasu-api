@@ -12,6 +12,7 @@ import cors from 'cors';
 import { cardsRouter } from './routes/cards';
 import { learningRouter } from './routes/learnings';
 import { authRouter } from './routes/auth';
+import { migrateRememberTimes } from './models/learning';
 
 const app = express();
 app.use(express.static('files'));
@@ -47,6 +48,9 @@ const start = async () => {
     console.error(err);
     process.exit(1);
   }
+
+  // Before listening, so no request sees a learning without a level.
+  await migrateRememberTimes();
 
   app.listen(3000, () => {
     console.log('Listening on port 3000!');

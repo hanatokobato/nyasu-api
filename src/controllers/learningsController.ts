@@ -12,6 +12,10 @@ interface ILearningParams {
 
 const WORD_LEVELS = ['level_1', 'level_2', 'level_3', 'level_4', 'level_5'];
 
+// Days until the next review at each level. A right answer moves a word up a
+// level and a wrong one back to level 1, so known words come back less often.
+const REVIEW_INTERVAL_DAYS = [1, 3, 7, 14, 30];
+
 const learningParams: (req: Request) => ILearningParams = (req: Request) => {
   const allowedFields = ['card_ids', 'deck_id'];
   const permittedParams: { [key: string]: any } = {};
@@ -25,16 +29,9 @@ const getLearnings = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const userId = req.currentUser!.id;
 
-    // Level n holds the words remembered between 10(n-1) and 10n times.
     const levelCounts = await Promise.all(
       WORD_LEVELS.map((level, index) =>
-        Learning.count({
-          remember_times: {
-            $gt: 10 * index,
-            $lte: 10 * (index + 1),
-          },
-          user_id: userId,
-        })
+        Learning.count({ level: index + 1, user_id: userId })
       )
     );
     const wordLevels: { [key: string]: number } = {};
@@ -98,12 +95,13 @@ const getReviews = catchAsync(
 const addLearning = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const added_at = new Date();
+    // The first review comes within the hour; later ones follow the levels.
     const next_review_at = moment(added_at).add(60, 'm').toDate();
     const params = {
       ...learningParams(req),
       added_at,
       next_review_at,
-      remember_times: 1,
+      level: 1,
       user_id: req.currentUser?.id,
     };
 
@@ -143,11 +141,11 @@ const editLearningsAttributes = async (
   });
   return learnings.map((learning) => {
     learning.last_reviewed_at = current;
-    learning.remember_times = isPassed
-      ? learning.remember_times + 1
-      : learning.remember_times - 1 || 1;
+    learning.level = isPassed
+      ? Math.min(learning.level + 1, REVIEW_INTERVAL_DAYS.length)
+      : 1;
     learning.next_review_at = moment(current)
-      .add(60 * learning.remember_times, 'm')
+      .add(REVIEW_INTERVAL_DAYS[learning.level - 1], 'd')
       .toDate();
 
     return learning;
