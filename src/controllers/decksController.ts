@@ -48,6 +48,7 @@ const getDecks = catchAsync(
       : {};
 
     const decks = await Deck.find(dbQuery)
+      .sort({ _id: 1 })
       .populate('cards')
       .skip(skip)
       .limit(limit);
