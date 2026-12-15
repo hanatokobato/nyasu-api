@@ -12,6 +12,7 @@ import cors from 'cors';
 import { cardsRouter } from './routes/cards';
 import { learningRouter } from './routes/learnings';
 import { authRouter } from './routes/auth';
+import { remindersRouter } from './routes/reminders';
 import { migrateRememberTimes } from './models/learning';
 
 const app = express();
@@ -30,6 +31,7 @@ app.use('/api/v1/decks', decksRouter);
 app.use('/api/v1/cards', cardsRouter);
 app.use('/api/v1/learnings', learningRouter);
 app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/reminders', remindersRouter);
 
 app.all('*', (req: Request, res: Response, next: NextFunction) => {
   next(new AppError(`Can't find ${req.originalUrl} on this server!`, 404));
