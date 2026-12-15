@@ -1,6 +1,6 @@
-# Mochi mail (Google Apps Script)
+# Nyasu mail (Google Apps Script)
 
-`mail.gs` sends Mochi's emails from your Gmail account, for free. Render's
+`mail.gs` sends Nyasu's emails from your Gmail account, for free. Render's
 free plan blocks SMTP, so the API asks this script to send instead.
 
 What it does:
@@ -48,8 +48,8 @@ A trailing `/` in either address is fine.
 The script answers `{ "success": true }`, or `{ "success": false, "error": "..." }`.
 
 It refuses anything else: a wrong or missing secret, another `type`, or a
-link that isn't a Mochi confirmation link under `APP_URL`. So even if the
-secret leaks, the web app can only send Mochi's own confirmation email. The
+link that isn't a Nyasu confirmation link under `APP_URL`. So even if the
+secret leaks, the web app can only send Nyasu's own confirmation email. The
 secret also opens the API's reminder calls, though (next section).
 
 ## What the hourly run calls
@@ -101,7 +101,7 @@ The learners it didn't reach get their email on the next run.
 ## Limits
 
 - Gmail lets a script send **100 emails a day**, shared by every kind of
-  Mochi email. Reminders that don't fit go out on a later run.
+  Nyasu email. Reminders that don't fit go out on a later run.
 - The API sends at most **20 confirmation emails a day** for the whole app
   (`CONFIRMATION_EMAIL_DAILY_LIMIT` on Render), so most of the quota stays
   free for reminders.
@@ -121,7 +121,7 @@ The learners it didn't reach get their email on the next run.
 
 1. Make a random secret, for example with `openssl rand -hex 32`.
 2. At [script.google.com](https://script.google.com), create a new project
-   named "Mochi mail" and paste the contents of `mail.gs`.
+   named "nyasu-mail" and paste the contents of `mail.gs`.
 3. In Project Settings → Script properties, add `API_URL`, `APP_URL` and
    `MAIL_SECRET`.
 4. In the editor, choose `sendReminders` in the function list and click
@@ -136,7 +136,7 @@ The learners it didn't reach get their email on the next run.
 7. Once the front end with the Tài khoản page is live, open Triggers (the
    clock icon) → Add Trigger. Function: `sendReminders`. Event source:
    Time-driven. Type: Hour timer, every hour. Save.
-8. In Mochi, open Tài khoản → Gửi email xác nhận, and click the link in the
+8. In Nyasu, open Tài khoản → Gửi email xác nhận, and click the link in the
    email. Then turn on "Nhắc ôn tập qua email". The next time words are due,
    a reminder comes within the hour (outside the quiet hours).
 
@@ -157,7 +157,7 @@ For confirmation emails, look in the API's log on Render (nyasu-api → Logs):
   end of the line says why:
   - `Wrong secret.`: `MAIL_SECRET` differs between Render and the script
     properties.
-  - `Not a Mochi confirmation link.`: `APP_URL` differs between Render and
+  - `Not a Nyasu confirmation link.`: `APP_URL` differs between Render and
     the script properties.
   - `The daily email quota is used up.`: Gmail's 100 emails for today are
     used up.
