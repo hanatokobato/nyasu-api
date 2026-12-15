@@ -10,6 +10,8 @@ export interface UserDoc extends mongoose.Document {
   password: string;
   passwordChangedAt: Date;
   role: 'ADMIN' | 'USER';
+  emailConfirmedAt?: Date;
+  confirmationSentAt?: Date;
   isValidPassword: (
     providedPassword: string,
     userPassword: string
@@ -40,6 +42,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ['ADMIN', 'USER'],
       default: 'USER',
+    },
+    emailConfirmedAt: {
+      type: Date,
+    },
+    confirmationSentAt: {
+      type: Date,
     },
   },
   {
