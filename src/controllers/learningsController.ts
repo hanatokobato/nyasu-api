@@ -4,6 +4,7 @@ import { Learning } from '../models/learning';
 import { currentStreak, recordStudyDay } from '../models/studyStreak';
 import moment from 'moment';
 import { Card, CardDoc } from '../models/card';
+import { Reminder } from '../models/reminder';
 import { shuffle } from 'lodash';
 
 interface ILearningParams {
@@ -171,7 +172,14 @@ const updateLearnings = catchAsync(
     );
 
     await Learning.bulkSave(editedLearnings);
-    if (editedLearnings.length > 0) await recordStudyDay(req.currentUser!.id);
+    if (editedLearnings.length > 0) {
+      await recordStudyDay(req.currentUser!.id);
+      // Re-arms the reminder email. No upsert: without a document they're off.
+      await Reminder.updateOne(
+        { user_id: req.currentUser!.id },
+        { $set: { reviewed_at: new Date() } }
+      );
+    }
 
     res.status(200).json({
       success: true,
