@@ -55,4 +55,4 @@ const currentStreak = async (userId: string, now = new Date()) => {
   return { streakDays: streak && kept ? streak.streak_days : 0, studiedToday };
 };
 
-export { StudyStreak, recordStudyDay, currentStreak };
+export { StudyStreak, recordStudyDay, currentStreak, studyDay };
