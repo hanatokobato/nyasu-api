@@ -50,6 +50,15 @@ const cardSchema = new mongoose.Schema(
         file_url: {
           type: String,
         },
+        // Only on audio the API made itself (SPEC-word-audio.md): where it came
+        // from and the word it says. An uploaded file has neither.
+        source: {
+          type: String,
+          enum: ['merriam-webster', 'ai'],
+        },
+        word: {
+          type: String,
+        },
       },
     ],
   },
@@ -62,6 +71,14 @@ cardSchema.virtual('audioUrl').get(function () {
   return process.env.NODE_ENV === 'production'
     ? this.attachments[0].file_url
     : `http://localhost:3000/${this.attachments[0].file_url}`;
+});
+
+// Where the audio came from: 'merriam-webster', 'ai', or 'upload' for a file
+// the admin chose. Null without audio.
+cardSchema.virtual('audioSource').get(function () {
+  if (!this.attachments.length) return null;
+
+  return this.attachments[0].source ?? 'upload';
 });
 
 const Card = mongoose.model<CardDoc, CardModel>('Card', cardSchema);
