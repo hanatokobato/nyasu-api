@@ -40,4 +40,12 @@ router
     suggestionsController.createSuggestions
   );
 
+router
+  .route('/:id/audio')
+  .post(
+    authController.protect,
+    authController.requireAdmin,
+    decksController.createDeckAudio
+  );
+
 export { router as decksRouter };

@@ -1,9 +1,17 @@
 import sharp from 'sharp';
+import mongoose from 'mongoose';
 import { NextFunction, Request, Response } from 'express';
 import { Deck, DeckDoc } from '../models/deck';
+import { Card } from '../models/card';
 import { catchAsync } from '../utils/catchAsync';
 import { uploadDeckPhoto } from '../utils/upload';
 import { AppError } from '../utils/appError';
+import {
+  needsAudio,
+  queueAudio,
+  isQueued,
+  audioReady,
+} from '../audio/audioQueue';
 
 const deckParams = (req: Request) => {
   const allowedFields = ['name', 'description'];
@@ -33,6 +41,17 @@ const deckDetail = (deck: DeckDoc) => ({
   description: deck.description,
   photo_url: deck.photoUrl,
 });
+
+// The deck's cards that need audio and aren't in the queue already
+// (SPEC-word-audio.md), oldest first. Only their words and attachments are
+// read.
+const cardsNeedingAudio = async (deckId: string) => {
+  const cards = await Card.find(
+    { deck_id: deckId },
+    { 'fields.word': 1, attachments: 1 }
+  ).sort({ _id: 1 });
+  return cards.filter((card) => needsAudio(card) && !isQueued(String(card.id)));
+};
 
 const getDecks = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -79,11 +98,35 @@ const showDeck = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const deck = await Deck.findById(req.params.id);
     if (!deck) return next(new AppError('Deck not found!', 404));
+    const withoutAudio = await cardsNeedingAudio(deck.id);
 
     res.status(200).json({
       success: true,
-      data: { deck: deckDetail(deck) },
+      data: {
+        deck: { ...deckDetail(deck), cards_without_audio: withoutAudio.length },
+      },
     });
+  }
+);
+
+// POST /decks/:id/audio (SPEC-word-audio.md): queues the deck's cards that
+// need audio and aren't in the queue already, and answers at once with their
+// number. The audio comes later.
+const createDeckAudio = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const deck = mongoose.isValidObjectId(req.params.id)
+      ? await Deck.findById(req.params.id)
+      : null;
+    if (!deck) return next(new AppError('Deck not found!', 404));
+    // With neither source set up, the queue would take nothing.
+    if (!audioReady())
+      return next(
+        new AppError('MW_* or AI_VOICE_* settings must be set.', 503)
+      );
+
+    const cards = await cardsNeedingAudio(deck.id);
+    queueAudio(cards.map((card) => String(card.id)));
+    res.status(202).json({ success: true, data: { queued: cards.length } });
   }
 );
 
@@ -141,6 +184,7 @@ const uploadPhoto = uploadDeckPhoto.single('file');
 export {
   getDecks,
   showDeck,
+  createDeckAudio,
   createDeck,
   updateDeck,
   deleteDeck,

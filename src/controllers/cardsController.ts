@@ -10,6 +10,7 @@ import {
 import { Learning } from '../models/learning';
 import mongoose from 'mongoose';
 import { AppError } from '../utils/appError';
+import { needsAudio, dropStaleAudio, queueAudio } from '../audio/audioQueue';
 
 // Card routes take the audio as `file` next to the JSON parts, so multer runs
 // in `.fields()` mode and the upload lands in req.files rather than req.file.
@@ -140,6 +141,9 @@ const showCard = catchAsync(
 const createCard = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const card = await Card.create(cardParams(req));
+    // The save doesn't wait: the queue gives the card audio a little later,
+    // or leaves it without.
+    if (needsAudio(card)) queueAudio([String(card.id)]);
 
     res.status(201).json({
       success: true,
@@ -150,11 +154,16 @@ const createCard = catchAsync(
 
 const updateCard = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const card = await Card.findByIdAndUpdate(req.params.id, cardParams(req), {
+    let card = await Card.findByIdAndUpdate(req.params.id, cardParams(req), {
       new: true,
       runValidators: true,
     });
     if (!card) return next(new AppError('Card not found!', 404));
+    if (needsAudio(card)) {
+      // The old word's audio goes before the answer; the new word's later.
+      card = await dropStaleAudio(card);
+      queueAudio([String(card.id)]);
+    }
 
     res.status(200).json({
       success: true,
