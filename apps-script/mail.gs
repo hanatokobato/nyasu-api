@@ -1,8 +1,8 @@
-// Mochi mail: sends Mochi's emails from the owner's Gmail.
+// Nyasu mail: sends Nyasu's emails from the owner's Gmail.
 // Setup steps and what the API sends: README.md next to this file.
 
 // Web app entry. The API posts { secret, type: 'confirm-email', to, link }.
-// Only Mochi's own confirmation email can go out, and only with a link to
+// Only Nyasu's own confirmation email can go out, and only with a link to
 // APP_URL, so even a leaked secret can't send other mail.
 function doPost(e) {
   let req;
@@ -29,7 +29,7 @@ function doPost(e) {
       '/auth/confirm-email\\?user=[0-9a-f]{24}&token=[A-Za-z0-9_-]+$'
   );
   if (typeof req.link !== 'string' || !linkPattern.test(req.link)) {
-    return json_({ success: false, error: 'Not a Mochi confirmation link.' });
+    return json_({ success: false, error: 'Not a Nyasu confirmation link.' });
   }
   if (
     typeof req.to !== 'string' ||
@@ -46,12 +46,12 @@ function doPost(e) {
 
   MailApp.sendEmail({
     to: req.to,
-    name: 'Mochi',
-    subject: 'Xác nhận email cho Mochi',
+    name: 'Nyasu',
+    subject: 'Xác nhận email cho Nyasu',
     body:
-      'Chào bạn! Bấm vào liên kết dưới đây để xác nhận email của bạn trên Mochi:\n' +
+      'Chào bạn! Bấm vào liên kết dưới đây để xác nhận email của bạn trên Nyasu:\n' +
       req.link +
-      '\n\nNếu bạn không đăng ký Mochi, hãy bỏ qua email này.',
+      '\n\nNếu bạn không đăng ký Nyasu, hãy bỏ qua email này.',
   });
   return json_({ success: true });
 }
@@ -117,7 +117,7 @@ function reminderEmail_(appUrl, reminder) {
     encodeURIComponent(reminder.unsubscribe_token);
   return {
     to: reminder.email,
-    name: 'Mochi',
+    name: 'Nyasu',
     subject: n + ' từ cần ôn tập',
     body:
       'Đã đến thời điểm vàng! Bạn có ' +

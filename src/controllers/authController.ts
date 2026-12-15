@@ -170,7 +170,7 @@ const resendConfirmation = catchAsync(
       await releaseConfirmationSlot(user);
       return next(
         new AppError(
-          'Hôm nay Mochi đã gửi đủ email xác nhận. Bạn hãy thử lại vào ngày mai.',
+          'Hôm nay Nyasu đã gửi đủ email xác nhận. Bạn hãy thử lại vào ngày mai.',
           429
         )
       );
