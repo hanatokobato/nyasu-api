@@ -30,10 +30,15 @@ const learningParams: (req: Request) => ILearningParams = (req: Request) => {
 const getLearnings = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const userId = req.currentUser!.id;
+    // Older card deletes left learnings behind. The review list skips those,
+    // so the counts here skip them too.
+    const cardIds = await Learning.distinct('card_id', { user_id: userId });
+    const liveCardIds = await Card.distinct('_id', { _id: { $in: cardIds } });
+    const mine = { user_id: userId, card_id: { $in: liveCardIds } };
 
     const levelCounts = await Promise.all(
       WORD_LEVELS.map((level, index) =>
-        Learning.count({ level: index + 1, user_id: userId })
+        Learning.count({ ...mine, level: index + 1 })
       )
     );
     const wordLevels: { [key: string]: number } = {};
@@ -44,19 +49,19 @@ const getLearnings = catchAsync(
     const current = new Date();
     const nextOneHour = moment(current).add(1, 'h').toDate();
     const waitReviewCount = await Learning.count({
+      ...mine,
       next_review_at: {
         $gt: current,
         $lte: nextOneHour,
       },
-      user_id: userId,
     });
     const currReviewCount = await Learning.count({
+      ...mine,
       next_review_at: {
         $lte: current,
       },
-      user_id: userId,
     });
-    const upcoming = await Learning.findOne({ user_id: userId }, null, {
+    const upcoming = await Learning.findOne(mine, null, {
       sort: { next_review_at: 1 },
     });
     const { streakDays, studiedToday } = await currentStreak(userId, current);
