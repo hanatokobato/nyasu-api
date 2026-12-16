@@ -176,6 +176,9 @@ const deleteCard = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const card = await Card.findByIdAndDelete(req.params.id);
     if (!card) return next(new AppError('Card not found!', 404));
+    // No one can review a deleted card, so its learnings go too: left behind,
+    // the home page would count them as due for ever.
+    await Learning.deleteMany({ card_id: card._id });
 
     res.status(204).end();
   }
