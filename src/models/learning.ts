@@ -1,5 +1,6 @@
 import mongoose, { Types } from 'mongoose';
 import { AppError } from '../utils/appError';
+import { Card } from './card';
 
 const learningSchema = new mongoose.Schema(
   {
@@ -50,6 +51,16 @@ learningSchema.index({ user_id: 1, card_id: 1 }, { unique: true });
 
 const Learning = mongoose.model('Learning', learningSchema);
 
+// Older card deletes left learnings behind. The review list skips those, so
+// counts of a learner's words skip them too.
+const liveLearningsFilter = async (
+  userId: string
+): Promise<{ user_id: string; card_id: { $in: Types.ObjectId[] } }> => {
+  const cardIds = await Learning.distinct('card_id', { user_id: userId });
+  const liveCardIds = await Card.distinct('_id', { _id: { $in: cardIds } });
+  return { user_id: userId, card_id: { $in: liveCardIds } };
+};
+
 // Learnings saved before levels kept a running count in remember_times, which
 // the chart showed as level 1 for 1-10, level 2 for 11-20 and so on. Each keeps
 // that level, capped at 5, and its next review date. remember_times stays,
@@ -63,4 +74,4 @@ const migrateRememberTimes = () =>
     },
   ]);
 
-export { Learning, migrateRememberTimes };
+export { Learning, liveLearningsFilter, migrateRememberTimes };

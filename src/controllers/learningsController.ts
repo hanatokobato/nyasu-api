@@ -1,10 +1,11 @@
 import { NextFunction, Request, Response } from 'express';
 import { catchAsync } from '../utils/catchAsync';
-import { Learning } from '../models/learning';
+import { Learning, liveLearningsFilter } from '../models/learning';
 import { currentStreak, recordStudyDay } from '../models/studyStreak';
 import moment from 'moment';
 import { Card, CardDoc } from '../models/card';
 import { Reminder } from '../models/reminder';
+import { catchIfDone } from '../pokedex/encounters';
 import { shuffle } from 'lodash';
 
 interface ILearningParams {
@@ -30,11 +31,7 @@ const learningParams: (req: Request) => ILearningParams = (req: Request) => {
 const getLearnings = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const userId = req.currentUser!.id;
-    // Older card deletes left learnings behind. The review list skips those,
-    // so the counts here skip them too.
-    const cardIds = await Learning.distinct('card_id', { user_id: userId });
-    const liveCardIds = await Card.distinct('_id', { _id: { $in: cardIds } });
-    const mine = { user_id: userId, card_id: { $in: liveCardIds } };
+    const mine = await liveLearningsFilter(userId);
 
     const levelCounts = await Promise.all(
       WORD_LEVELS.map((level, index) =>
@@ -131,6 +128,10 @@ const addLearning = catchAsync(
     );
     if (insertData && insertData.length > 0) {
       await recordStudyDay(req.currentUser!.id);
+      // The save stands even if the game's write fails.
+      await catchIfDone(req.currentUser!.id, new Date()).catch((err) =>
+        console.error(err)
+      );
     }
 
     res.status(201).json({
@@ -183,6 +184,10 @@ const updateLearnings = catchAsync(
       await Reminder.updateOne(
         { user_id: req.currentUser!.id },
         { $set: { reviewed_at: new Date() } }
+      );
+      // The save stands even if the game's write fails.
+      await catchIfDone(req.currentUser!.id, new Date()).catch((err) =>
+        console.error(err)
       );
     }
 
