@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { Card } from '../models/card';
 import { Deck } from '../models/deck';
 import { Encounter, EncounterDoc } from '../models/encounter';
@@ -14,9 +15,13 @@ export const caughtIds = async (userId: string) =>
     })
   );
 
-// A due review, or a new word: a card the learner hasn't added, in a deck that
-// still exists (deleting a deck keeps its cards, and the learning page can't
-// offer those).
+type DeckCount = { _id: Types.ObjectId; count: number };
+
+// A due review, or a new word in a deck the decks page offers: an existing
+// deck with more cards than the learner's learnings in it, the page's own
+// test. Its learning page then has a card to offer, and a card the page
+// hides (it still counts learnings that older card deletes left behind)
+// never brings a Pokémon the learner can't catch.
 export const somethingToStudy = async (userId: string, now: Date) => {
   const live = await liveLearningsFilter(userId);
   if (await Learning.exists({ ...live, next_review_at: { $lte: now } })) {
@@ -24,11 +29,24 @@ export const somethingToStudy = async (userId: string, now: Date) => {
   }
 
   const deckIds = await Deck.distinct('_id');
-  const newWord = await Card.exists({
-    deck_id: { $in: deckIds },
-    _id: { $nin: live.card_id.$in },
-  });
-  return newWord !== null;
+  const perDeck = { $group: { _id: '$deck_id', count: { $sum: 1 } } };
+  const [cards, learnings] = await Promise.all([
+    Card.aggregate<DeckCount>([
+      { $match: { deck_id: { $in: deckIds } } },
+      perDeck,
+    ]),
+    Learning.aggregate<DeckCount>([
+      {
+        $match: {
+          user_id: new Types.ObjectId(userId),
+          deck_id: { $in: deckIds },
+        },
+      },
+      perDeck,
+    ]),
+  ]);
+  const learned = new Map(learnings.map((d) => [String(d._id), d.count]));
+  return cards.some((d) => d.count > (learned.get(String(d._id)) ?? 0));
 };
 
 // justStudied: the call comes from a study save, so the day has study in it
