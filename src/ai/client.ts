@@ -84,4 +84,4 @@ const chatCompletion = async (
   return content;
 };
 
-export { aiModel, chatCompletion };
+export { QUOTA_USED_UP, aiModel, chatCompletion };

@@ -16,6 +16,15 @@ router
     decksController.createDeck
   );
 
+// Before '/:id', so 'photos' is never taken for a deck id.
+router
+  .route('/photos')
+  .post(
+    authController.protect,
+    authController.requireAdmin,
+    decksController.createDeckPhotos
+  );
+
 router
   .route('/:id')
   .get(authController.protect, decksController.showDeck)
@@ -46,6 +55,14 @@ router
     authController.protect,
     authController.requireAdmin,
     decksController.createDeckAudio
+  );
+
+router
+  .route('/:id/photo')
+  .post(
+    authController.protect,
+    authController.requireAdmin,
+    decksController.createDeckPhoto
   );
 
 export { router as decksRouter };
