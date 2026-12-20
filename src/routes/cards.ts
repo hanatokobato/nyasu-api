@@ -3,6 +3,7 @@ import * as cardsController from './../controllers/cardsController';
 import * as authController from './../controllers/authController';
 import * as translationsController from './../controllers/translationsController';
 import * as cardFillController from './../controllers/cardFillController';
+import * as sameWordController from './../controllers/sameWordController';
 
 const router = express.Router();
 
@@ -30,6 +31,15 @@ router
     authController.protect,
     authController.requireAdmin,
     cardFillController.createCardFill
+  );
+
+// Before '/:id', which would take same-word for a card id.
+router
+  .route('/same-word')
+  .get(
+    authController.protect,
+    authController.requireAdmin,
+    sameWordController.getSameWordCards
   );
 
 router
