@@ -13,6 +13,19 @@ import {
   isQueued,
   audioReady,
 } from '../audio/audioQueue';
+import {
+  needsPhoto,
+  queuePhotos,
+  isQueued as isPhotoQueued,
+  queuedPhotos,
+  decksNeedingPhoto,
+  makePhotoNow,
+  photoReady,
+} from '../images/photoQueue';
+import { QUOTA_USED_UP } from '../ai/client';
+
+// Without them, neither press could make a picture.
+const PHOTO_SETTINGS_MISSING = 'AI_IMAGE_* and AI_* settings must all be set.';
 
 const deckParams = (req: Request) => {
   const allowedFields = ['name', 'description'];
@@ -35,13 +48,33 @@ const deckParams = (req: Request) => {
   return permittedParams;
 };
 
-// The deck-detail shape of the OpenAPI spec (swagger/v1 in nyasu).
-const deckDetail = (deck: DeckDoc) => ({
+// Who made the deck's photo: the AI, or the admin, who uploaded it
+// (SPEC-deck-image.md).
+const photoSource = (deck: DeckDoc) => {
+  if (!deck.photo) return null;
+  return deck.photoSource === 'ai' ? 'ai' : 'upload';
+};
+
+// The deck-detail shape of the OpenAPI spec (swagger/v1 in nyasu). `pending`
+// is read before the deck: the queue attaches a picture before the deck leaves
+// it, so an answer can't say "not pending" and still lack the picture just
+// attached. Read after the deck, it could, and the page would stop asking.
+const deckDetail = (deck: DeckDoc, pending: boolean) => ({
   id: deck.id,
   name: deck.name,
   description: deck.description,
   photo_url: deck.photoUrl,
+  photo_source: photoSource(deck),
+  photo_pending: pending,
 });
+
+// After a save: a deck that needs a picture goes in the queue, and the answer
+// doesn't wait for it. Gives whether the deck is queued now: the save's answer
+// follows at once, so the saved deck and this agree.
+const queueIfNeeded = (deck: DeckDoc) => {
+  if (needsPhoto(deck)) queuePhotos([String(deck.id)]);
+  return isPhotoQueued(String(deck.id));
+};
 
 // The deck's cards that need audio and aren't in the queue already
 // (SPEC-word-audio.md), oldest first. Only their words and attachments are
@@ -61,6 +94,7 @@ const getDecks = catchAsync(
     const skip = (page - 1) * limit;
     const dbQuery = nameSearchFilter(req.query.search);
 
+    const queued = queuedPhotos();
     const decks = await Deck.find(dbQuery)
       .sort({ _id: 1 })
       .populate('cards')
@@ -70,13 +104,14 @@ const getDecks = catchAsync(
       decks.map(async (deck) => {
         const learningCount = await deck.learningCount(req.currentUser!.id);
         return {
-          ...deckDetail(deck),
+          ...deckDetail(deck, queued.has(String(deck.id))),
           has_unlearned_card: deck.cards.length > learningCount,
           created_at: deck.createdAt,
         };
       })
     );
     const deckCount = await Deck.count(dbQuery);
+    const withoutPhoto = await decksNeedingPhoto(queued);
 
     res.status(200).json({
       success: true,
@@ -84,6 +119,7 @@ const getDecks = catchAsync(
         decks: decksResponse,
         page,
         total_page: Math.ceil(deckCount / limit),
+        decks_without_photo: withoutPhoto.length,
       },
     });
   }
@@ -91,6 +127,7 @@ const getDecks = catchAsync(
 
 const showDeck = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
+    const pending = isPhotoQueued(req.params.id);
     const deck = await Deck.findById(req.params.id);
     if (!deck) return next(new AppError('Deck not found!', 404));
     const withoutAudio = await cardsNeedingAudio(deck.id);
@@ -98,7 +135,10 @@ const showDeck = catchAsync(
     res.status(200).json({
       success: true,
       data: {
-        deck: { ...deckDetail(deck), cards_without_audio: withoutAudio.length },
+        deck: {
+          ...deckDetail(deck, pending),
+          cards_without_audio: withoutAudio.length,
+        },
       },
     });
   }
@@ -125,28 +165,77 @@ const createDeckAudio = catchAsync(
   }
 );
 
+// POST /decks/:id/photo (SPEC-deck-image.md): the form's press. It makes a
+// new picture at once and answers with the deck as it is then: if an upload or
+// the queue's picture landed meanwhile, the answer shows that one.
+const createDeckPhoto = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const deck = mongoose.isValidObjectId(req.params.id)
+      ? await Deck.findById(req.params.id)
+      : null;
+    if (!deck) return next(new AppError('Deck not found!', 404));
+    if (!photoReady()) return next(new AppError(PHOTO_SETTINGS_MISSING, 503));
+    if (photoSource(deck) === 'upload')
+      return next(new AppError('The deck has an uploaded photo.', 409));
+
+    const made = await makePhotoNow(deck);
+    if (made === 'quota') return next(new AppError(QUOTA_USED_UP, 429));
+    if (made === 'failed')
+      return next(new AppError('The picture could not be made.', 502));
+    // `pending` before the deck, as in showDeck.
+    const pending = isPhotoQueued(String(deck.id));
+    const now = await Deck.findById(deck.id);
+    if (!now) return next(new AppError('Deck not found!', 404));
+
+    res.status(200).json({
+      success: true,
+      data: { deck: deckDetail(now, pending) },
+    });
+  }
+);
+
+// POST /decks/photos (SPEC-deck-image.md): the list's press. It queues every
+// deck that needs a picture and isn't waiting already, and answers at once
+// with their number. The pictures come later.
+const createDeckPhotos = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    if (!photoReady()) return next(new AppError(PHOTO_SETTINGS_MISSING, 503));
+
+    const ids = await decksNeedingPhoto();
+    queuePhotos(ids);
+    res.status(202).json({ success: true, data: { queued: ids.length } });
+  }
+);
+
 const createDeck = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const deck = await Deck.create(deckParams(req));
+    const pending = queueIfNeeded(deck);
 
     res.status(201).json({
       success: true,
-      data: { deck: deckDetail(deck) },
+      data: { deck: deckDetail(deck, pending) },
     });
   }
 );
 
 const updateDeck = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const deck = await Deck.findByIdAndUpdate(req.params.id, deckParams(req), {
+    // An upload replaces the AI's picture: from then on, the photo counts as
+    // uploaded.
+    const update = req.file
+      ? { ...deckParams(req), $unset: { photoSource: 1, photoName: 1 } }
+      : deckParams(req);
+    const deck = await Deck.findByIdAndUpdate(req.params.id, update, {
       new: true,
       runValidators: true,
     });
     if (!deck) return next(new AppError('Deck not found!', 404));
+    const pending = queueIfNeeded(deck);
 
     res.status(200).json({
       success: true,
-      data: { deck: deckDetail(deck) },
+      data: { deck: deckDetail(deck, pending) },
     });
   }
 );
@@ -180,6 +269,8 @@ export {
   getDecks,
   showDeck,
   createDeckAudio,
+  createDeckPhoto,
+  createDeckPhotos,
   createDeck,
   updateDeck,
   deleteDeck,

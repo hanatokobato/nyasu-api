@@ -9,6 +9,10 @@ export interface DeckDoc extends mongoose.Document {
   name: string;
   description: string;
   photo: string;
+  // Set only on a picture the AI made (SPEC-deck-image.md), with the name it
+  // was made for; an upload removes both.
+  photoSource?: 'ai';
+  photoName?: string;
   photoUrl: string | null;
   createdAt: Date;
   cards: CardDoc[];
@@ -26,6 +30,13 @@ const deckSchema = new mongoose.Schema(
       type: String,
     },
     photo: {
+      type: String,
+    },
+    photoSource: {
+      type: String,
+      enum: ['ai'],
+    },
+    photoName: {
       type: String,
     },
   },
