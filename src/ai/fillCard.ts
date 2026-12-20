@@ -18,6 +18,14 @@ export interface FillText {
   sentence: string; // '' when the admin typed none
 }
 
+// The deck a new card is for (SPEC-repeated-word.md), read by the controller:
+// the AI picks a meaning that fits it and that it has no card for yet.
+export interface DeckContext {
+  name: string;
+  description: string; // '' when the deck has none
+  avoidMeanings: string[];
+}
+
 const MAX_SENTENCE = 300;
 
 // Every field required: optional fields misbehave in Gemini's
@@ -30,11 +38,12 @@ const SCHEMA = {
 
 const INSTRUCTIONS = [
   'You fill in English vocabulary cards for Vietnamese learners.',
-  'The user message is JSON with the card\'s "word" and an example "sentence", which is empty when the learner typed none.',
+  'The user message is JSON with the card\'s "word" and an example "sentence", which is empty when the learner typed none. When the card is for a deck, it also has the deck\'s name ("deck"), its "description" and "avoid_meanings": the meanings that deck already has cards for.',
+  'Choose one meaning of the word. When the sentence is not empty, choose the meaning the word has in that sentence. When it is empty, choose the most common meaning that fits the deck and is not in "avoid_meanings"; if there is none, choose the most common meaning.',
   'Answer with JSON only, matching the schema:',
-  '- word_type: the part of speech of the word as the sentence uses it, or its most common one when the sentence is empty: n, v, adj, adv, prep, conj, pron, det, interj, or phr for a phrase of several words',
+  '- word_type: the part of speech of the word in the meaning you chose: n, v, adj, adv, prep, conj, pron, det, interj, or phr for a phrase of several words',
   '- ipa: the pronunciation of the word in IPA, between slashes',
-  '- meaning_vi: the meaning of the word in Vietnamese for that part of speech, in a few words, without the part of speech',
+  '- meaning_vi: that meaning in Vietnamese, in a few words, without the part of speech',
   '- example_en: when the sentence is empty, one new short English sentence that uses the word with that meaning, in exactly the form given and not in another form such as a plural or a past tense, with the word wrapped in double asterisks; for the word "borrow": Can I **borrow** your pen? Otherwise, the sentence unchanged.',
   '- example_vi: a natural Vietnamese translation of example_en, without asterisks',
 ].join('\n');
@@ -87,17 +96,33 @@ const parseAnswer = (content: string): CardAnswer => {
 };
 
 // Throws only AppErrors: 503 when an AI_* setting is missing, 429 when the
-// free quota is used up, 502 on any other provider or schema failure.
-const fillCard = async (text: FillText): Promise<CardFields> => {
+// free quota is used up, 502 on any other provider or schema failure. Without
+// a deck, the message is the typed text alone, as before this part.
+const fillCard = async (
+  text: FillText,
+  deck?: DeckContext
+): Promise<CardFields> => {
+  const typed = {
+    word: text.word,
+    sentence: text.sentence.replace(/\*\*/g, ''),
+  };
   const content = await chatCompletion(
     [
       { role: 'system', content: INSTRUCTIONS },
       {
         role: 'user',
-        content: JSON.stringify({
-          word: text.word,
-          sentence: text.sentence.replace(/\*\*/g, ''),
-        }),
+        content: JSON.stringify(
+          deck
+            ? {
+                ...typed,
+                deck: deck.name,
+                description: deck.description,
+                // A typed sentence decides the meaning on its own: the list
+                // pulled the live model away from it (2026-12-20).
+                avoid_meanings: text.sentence ? [] : deck.avoidMeanings,
+              }
+            : typed
+        ),
       },
     ],
     'card_fill',

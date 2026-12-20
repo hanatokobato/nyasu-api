@@ -2,6 +2,7 @@ import { Deck, DeckDoc } from '../models/deck';
 import { makeScene } from '../ai/pictureIdea';
 import { drawPicture, imageSettings } from '../ai/drawPicture';
 import { storeDeckPhoto } from './storeDeckPhoto';
+import { normalText } from '../utils/normalText';
 
 // The picture queue (SPEC-deck-image.md): decks wait here, in the API's
 // memory, and get an AI picture one at a time: a scene from the text model,
@@ -25,22 +26,13 @@ interface DeckPhotoFields {
   photoName?: string | null;
 }
 
-// Names compare in one Unicode form, trimmed, with each run of spaces as one,
-// and ignoring capitals: a keyboard that types accents as separate marks, or a
-// doubled space, doesn't make a new name.
-const normal = (name: unknown) =>
-  String(name ?? '')
-    .normalize('NFC')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
-
 // A deck needs a picture when it has no photo, or when the picture this part
 // made is for another name. A photo the admin uploaded never needs replacing.
 const needsPhoto = (deck: DeckPhotoFields): boolean => {
   if (!deck.photo) return true;
   return (
-    deck.photoSource === 'ai' && normal(deck.photoName) !== normal(deck.name)
+    deck.photoSource === 'ai' &&
+    normalText(deck.photoName) !== normalText(deck.name)
   );
 };
 
@@ -68,7 +60,7 @@ const waitForTurn = async () => {
 const stillNeeds = async (id: string, name: string) => {
   const deck = await Deck.findById(id);
   if (!deck || !needsPhoto(deck)) return undefined;
-  if (normal(deck.name) !== normal(name)) return undefined;
+  if (normalText(deck.name) !== normalText(name)) return undefined;
   return deck;
 };
 
