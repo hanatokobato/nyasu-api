@@ -30,7 +30,7 @@ type AnswerBytes =
   | { kind: 'ok'; bytes: Buffer; format: string; width: number; height: number }
   | { kind: 'failed'; reason: string };
 
-// The spec's default, until Bang picks the words from live samples
+// The spec's default, kept after the live check's samples
 // (SPEC-deck-image.md, A6).
 const STYLE =
   'Flat vector illustration, soft pastel colours, one centred subject, plain light background, no text.';

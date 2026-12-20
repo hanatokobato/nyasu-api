@@ -25,8 +25,15 @@ interface DeckPhotoFields {
   photoName?: string | null;
 }
 
-// Names compare trimmed and ignoring capitals.
-const normal = (name: unknown) => String(name ?? '').trim().toLowerCase();
+// Names compare in one Unicode form, trimmed, with each run of spaces as one,
+// and ignoring capitals: a keyboard that types accents as separate marks, or a
+// doubled space, doesn't make a new name.
+const normal = (name: unknown) =>
+  String(name ?? '')
+    .normalize('NFC')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
 
 // A deck needs a picture when it has no photo, or when the picture this part
 // made is for another name. A photo the admin uploaded never needs replacing.
