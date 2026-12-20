@@ -1,7 +1,6 @@
 // The picture of a deck's scene: FLUX.1 schnell on Cloudflare Workers AI's
 // free plan, through Cloudflare's REST API (SPEC-deck-image.md). Only the scene
 // and the style words are sent.
-import { randomInt } from 'crypto';
 import sharp from 'sharp';
 
 interface ImageSettings {
@@ -42,8 +41,6 @@ const MAX_BYTES = 5 * 1024 * 1024;
 // Pictures show at most 80 px wide, so even a 3× screen has room to spare.
 const COVER_SIZE = 512;
 const COVER_QUALITY = 85;
-// Any positive 32-bit integer: a new one for each call gives another picture.
-const MAX_SEED = 2_147_483_647;
 
 // All four settings, or nothing: the queue spaces picture calls by perMinute.
 const imageSettings = (): ImageSettings | undefined => {
@@ -101,10 +98,9 @@ const drawPicture = async (scene: string, style = STYLE): Promise<Picture> => {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${settings.token}`,
     },
-    body: JSON.stringify({
-      prompt: `${scene} ${style}`,
-      seed: randomInt(1, MAX_SEED + 1),
-    }),
+    // The model's schema takes only prompt and steps: Cloudflare answers any
+    // other field, seed included, with 400.
+    body: JSON.stringify({ prompt: `${scene} ${style}` }),
     signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
   }).catch(() => undefined);
   if (!response)
