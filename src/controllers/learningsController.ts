@@ -6,7 +6,8 @@ import moment from 'moment';
 import { Card, CardDoc } from '../models/card';
 import { Reminder } from '../models/reminder';
 import { catchIfDone } from '../pokedex/encounters';
-import { shuffle } from 'lodash';
+import { addPartnerWords } from '../pokedex/partner';
+import { shuffle, uniq } from 'lodash';
 
 interface ILearningParams {
   card_ids?: string[];
@@ -26,6 +27,13 @@ const learningParams: (req: Request) => ILearningParams = (req: Request) => {
     if (allowedFields.includes(el)) permittedParams[el] = req.body[el];
   });
   return permittedParams;
+};
+
+// What a study save gives the game: the words for the partner, then the catch.
+// The save stands even if either write fails, and neither stops the other.
+const rewardStudy = async (userId: string, words: number) => {
+  await addPartnerWords(userId, words).catch((err) => console.error(err));
+  await catchIfDone(userId, new Date()).catch((err) => console.error(err));
 };
 
 const getLearnings = catchAsync(
@@ -123,15 +131,17 @@ const addLearning = catchAsync(
         return { ...params, card_id: cardId };
       });
     }
-    await Learning.insertMany(insertData, { ordered: false }).catch(
-      (e: any) => {}
+    // Words the learner already has fail on the unique index; the others are
+    // still saved.
+    const newWords = await Learning.insertMany(insertData, {
+      ordered: false,
+    }).then(
+      (learnings) => learnings.length,
+      (e: any): number => e.insertedDocs?.length ?? 0
     );
     if (insertData && insertData.length > 0) {
       await recordStudyDay(req.currentUser!.id);
-      // The save stands even if the game's write fails.
-      await catchIfDone(req.currentUser!.id, new Date()).catch((err) =>
-        console.error(err)
-      );
+      await rewardStudy(req.currentUser!.id, newWords);
     }
 
     res.status(201).json({
@@ -153,7 +163,11 @@ const editLearningsAttributes = async (
     },
     user_id: userId,
   });
-  return learnings.map((learning) => {
+  // Read before the edit: a save sent twice finds nothing due the second time.
+  const dueCards = learnings
+    .filter((l) => l.next_review_at && l.next_review_at <= current)
+    .map((l) => String(l.card_id));
+  learnings.forEach((learning) => {
     learning.last_reviewed_at = current;
     learning.level = isPassed
       ? Math.min(learning.level + 1, REVIEW_INTERVAL_DAYS.length)
@@ -161,21 +175,24 @@ const editLearningsAttributes = async (
     learning.next_review_at = moment(current)
       .add(REVIEW_INTERVAL_DAYS[learning.level - 1], 'd')
       .toDate();
-
-    return learning;
   });
+  return { learnings, dueCards };
 };
 
 const updateLearnings = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const { passed_cards: passedCards, failed_cards: failedCards } = req.body;
-    let editedLearnings: any = [];
-    editedLearnings = editedLearnings.concat(
-      await editLearningsAttributes(req.currentUser!.id, passedCards, true)
+    const passed = await editLearningsAttributes(
+      req.currentUser!.id,
+      passedCards,
+      true
     );
-    editedLearnings = editedLearnings.concat(
-      await editLearningsAttributes(req.currentUser!.id, failedCards, false)
+    const failed = await editLearningsAttributes(
+      req.currentUser!.id,
+      failedCards,
+      false
     );
+    const editedLearnings = [...passed.learnings, ...failed.learnings];
 
     await Learning.bulkSave(editedLearnings);
     if (editedLearnings.length > 0) {
@@ -185,9 +202,9 @@ const updateLearnings = catchAsync(
         { user_id: req.currentUser!.id },
         { $set: { reviewed_at: new Date() } }
       );
-      // The save stands even if the game's write fails.
-      await catchIfDone(req.currentUser!.id, new Date()).catch((err) =>
-        console.error(err)
+      await rewardStudy(
+        req.currentUser!.id,
+        uniq([...passed.dueCards, ...failed.dueCards]).length
       );
     }
 
