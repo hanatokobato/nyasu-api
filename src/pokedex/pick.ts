@@ -4,6 +4,12 @@ const SECOND_FORMS_FROM = 7;
 const FINAL_FORMS_FROM = 30;
 const MILESTONE_EVERY = 50;
 
+// The main games' 1 in 4096 would never come at one Pokémon a day.
+export const SHINY_ODDS = 20;
+
+export const rollShiny = (random: () => number = Math.random): boolean =>
+  random() < 1 / SHINY_ODDS;
+
 // reach: the streak the learner will have once they study today.
 export const pickPokemon = (
   caught: ReadonlySet<number>,

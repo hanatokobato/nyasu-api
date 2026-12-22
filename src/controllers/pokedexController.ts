@@ -30,6 +30,7 @@ const getToday = catchAsync(
             pokemon: {
               id: today.pokemon_id,
               name: speciesName(today.pokemon_id),
+              shiny: today.shiny,
             },
             caught_at: today.caught_at,
           };
