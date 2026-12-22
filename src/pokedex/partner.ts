@@ -2,7 +2,7 @@ import { Partner, PartnerDoc } from '../models/partner';
 import { AppError } from '../utils/appError';
 import { nextForms, pointsToEvolve } from './evolution';
 import { speciesName } from './pokemon';
-import { pokedexDates } from './slots';
+import { caughtBy, PokedexEntries, pokedexEntries, readPokedex } from './slots';
 
 // How often a write starts over when another one changed the partner first.
 const MAX_TRIES = 5;
@@ -10,6 +10,7 @@ const MAX_TRIES = 5;
 export interface PartnerView {
   id: number;
   name: string;
+  shiny: boolean;
   points: number;
   goal: number | null;
   words: number;
@@ -23,7 +24,7 @@ export const growthOf = (doc: PartnerDoc | null, id: number) => {
 
 export const partnerView = (
   doc: PartnerDoc | null,
-  inPokedex: ReadonlyMap<number, Date>
+  inPokedex: PokedexEntries
 ): PartnerView | null => {
   if (!doc) return null;
 
@@ -32,6 +33,7 @@ export const partnerView = (
   return {
     id,
     name: speciesName(id),
+    shiny: inPokedex.get(id)?.shiny ?? false,
     points,
     goal: pointsToEvolve(id),
     words,
@@ -47,7 +49,7 @@ export const partnerView = (
 export const partnerToday = async (userId: string) => {
   const [doc, inPokedex] = await Promise.all([
     Partner.findOne({ user_id: userId }),
-    pokedexDates(userId),
+    readPokedex(userId),
   ]);
   return {
     partner: partnerView(doc, inPokedex),
@@ -59,7 +61,7 @@ export const pickPartner = async (
   userId: string,
   pokemonId: unknown
 ): Promise<PartnerView> => {
-  const inPokedex = await pokedexDates(userId);
+  const inPokedex = await readPokedex(userId);
   if (typeof pokemonId !== 'number' || !inPokedex.has(pokemonId)) {
     throw new AppError('Bạn chưa có Pokémon này.', 400);
   }
@@ -103,7 +105,7 @@ export const evolvePartner = async (
   toId: unknown,
   now: Date
 ): Promise<{ partner: PartnerView; new_in_pokedex: boolean }> => {
-  const inPokedex = await pokedexDates(userId);
+  const catches = await caughtBy(userId);
 
   for (let i = 0; i < MAX_TRIES; i++) {
     const doc = await Partner.findOne({ user_id: userId });
@@ -138,8 +140,11 @@ export const evolvePartner = async (
     );
     if (evolved) {
       return {
-        partner: partnerView(evolved, inPokedex)!,
-        new_in_pokedex: !inPokedex.has(to),
+        partner: partnerView(
+          evolved,
+          pokedexEntries(catches, evolved.evolutions)
+        )!,
+        new_in_pokedex: !pokedexEntries(catches, doc.evolutions).has(to),
       };
     }
   }

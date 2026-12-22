@@ -4,9 +4,9 @@ import { Deck } from '../models/deck';
 import { Encounter, EncounterDoc } from '../models/encounter';
 import { Learning, liveLearningsFilter } from '../models/learning';
 import { currentStreak, studyDay } from '../models/studyStreak';
-import { pickPokemon } from './pick';
+import { pickPokemon, rollShiny } from './pick';
 import { POKEDEX_SIZE, speciesName } from './pokemon';
-import { pokedexDates } from './slots';
+import { readPokedex } from './slots';
 
 type DeckCount = { _id: Types.ObjectId; count: number };
 
@@ -54,7 +54,7 @@ export const todayEncounter = async (
   const today = await Encounter.findOne({ user_id: userId, day });
   if (today) return today;
 
-  const caught = new Set((await pokedexDates(userId)).keys());
+  const caught = new Set((await readPokedex(userId)).keys());
   if (caught.size >= POKEDEX_SIZE) return 'complete';
   if (!justStudied && !(await somethingToStudy(userId, now))) return 'rest';
 
@@ -66,7 +66,13 @@ export const todayEncounter = async (
   try {
     return await Encounter.findOneAndUpdate(
       { user_id: userId, day },
-      { $setOnInsert: { pokemon_id: pokemonId, caught_at: null } },
+      {
+        $setOnInsert: {
+          pokemon_id: pokemonId,
+          caught_at: null,
+          shiny: rollShiny(),
+        },
+      },
       { upsert: true, new: true }
     );
   } catch (err) {
@@ -100,7 +106,7 @@ export const catchIfDone = async (userId: string, now: Date) => {
 // in it (today's can still be caught).
 export const pokedexSummary = async (userId: string, now: Date) => {
   const [inPokedex, missed] = await Promise.all([
-    pokedexDates(userId),
+    readPokedex(userId),
     Encounter.distinct('pokemon_id', {
       user_id: userId,
       caught_at: null,
@@ -110,11 +116,10 @@ export const pokedexSummary = async (userId: string, now: Date) => {
 
   const byId = (ids: Iterable<number>) => [...ids].sort((a, b) => a - b);
   return {
-    caught: byId(inPokedex.keys()).map((id) => ({
-      id,
-      name: speciesName(id),
-      caught_at: inPokedex.get(id)!,
-    })),
+    caught: byId(inPokedex.keys()).map((id) => {
+      const { date, shiny } = inPokedex.get(id)!;
+      return { id, name: speciesName(id), shiny, caught_at: date };
+    }),
     ran_away: byId(missed)
       .filter((id) => !inPokedex.has(id))
       .map((id) => ({ id, name: speciesName(id) })),

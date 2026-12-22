@@ -22,6 +22,10 @@ const encounterSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  shiny: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 encounterSchema.index({ user_id: 1, day: 1 }, { unique: true });
