@@ -6,14 +6,7 @@ import { Learning, liveLearningsFilter } from '../models/learning';
 import { currentStreak, studyDay } from '../models/studyStreak';
 import { pickPokemon } from './pick';
 import { POKEDEX_SIZE, speciesName } from './pokemon';
-
-export const caughtIds = async (userId: string) =>
-  new Set<number>(
-    await Encounter.distinct('pokemon_id', {
-      user_id: userId,
-      caught_at: { $ne: null },
-    })
-  );
+import { pokedexDates } from './slots';
 
 type DeckCount = { _id: Types.ObjectId; count: number };
 
@@ -61,7 +54,7 @@ export const todayEncounter = async (
   const today = await Encounter.findOne({ user_id: userId, day });
   if (today) return today;
 
-  const caught = await caughtIds(userId);
+  const caught = new Set((await pokedexDates(userId)).keys());
   if (caught.size >= POKEDEX_SIZE) return 'complete';
   if (!justStudied && !(await somethingToStudy(userId, now))) return 'rest';
 
@@ -103,31 +96,27 @@ export const catchIfDone = async (userId: string, now: Date) => {
   );
 };
 
-// Caught: the earliest catch of each Pokémon. Ran away: met on a past day and
-// never caught on any day (today's can still be caught).
+// Caught: everything in the Pokédex. Ran away: met on a past day and still not
+// in it (today's can still be caught).
 export const pokedexSummary = async (userId: string, now: Date) => {
-  const encounters = await Encounter.find({ user_id: userId });
-  const today = studyDay(now);
-  const caughtAt = new Map<number, Date>();
-  const missed = new Set<number>();
-  for (const { pokemon_id: id, day, caught_at } of encounters) {
-    if (caught_at) {
-      const earlier = caughtAt.get(id);
-      if (!earlier || caught_at < earlier) caughtAt.set(id, caught_at);
-    } else if (day < today) {
-      missed.add(id);
-    }
-  }
+  const [inPokedex, missed] = await Promise.all([
+    pokedexDates(userId),
+    Encounter.distinct('pokemon_id', {
+      user_id: userId,
+      caught_at: null,
+      day: { $lt: studyDay(now) },
+    }),
+  ]);
 
   const byId = (ids: Iterable<number>) => [...ids].sort((a, b) => a - b);
   return {
-    caught: byId(caughtAt.keys()).map((id) => ({
+    caught: byId(inPokedex.keys()).map((id) => ({
       id,
       name: speciesName(id),
-      caught_at: caughtAt.get(id)!,
+      caught_at: inPokedex.get(id)!,
     })),
     ran_away: byId(missed)
-      .filter((id) => !caughtAt.has(id))
+      .filter((id) => !inPokedex.has(id))
       .map((id) => ({ id, name: speciesName(id) })),
   };
 };
