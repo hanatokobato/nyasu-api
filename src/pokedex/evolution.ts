@@ -1,7 +1,8 @@
-import { SPECIES } from './pokemon';
+import { pokemonById } from './pokemon';
 
-// Built from PokeAPI's species data, evolutions within No. 1-151 only. A
-// Pokémon without a next form isn't listed.
+// Built from PokeAPI's species data, evolutions within No. 1-151 and their
+// Alolan (10091-10115) and Galarian (10161-10171) forms only. A Pokémon without
+// a next form isn't listed.
 const NEXT_FORMS: Readonly<Record<number, readonly number[]>> = {
   1: [2],
   2: [3],
@@ -18,7 +19,7 @@ const NEXT_FORMS: Readonly<Record<number, readonly number[]>> = {
   19: [20],
   21: [22],
   23: [24],
-  25: [26],
+  25: [26, 10100],
   27: [28],
   29: [30],
   30: [31],
@@ -60,9 +61,9 @@ const NEXT_FORMS: Readonly<Record<number, readonly number[]>> = {
   96: [97],
   98: [99],
   100: [101],
-  102: [103],
-  104: [105],
-  109: [110],
+  102: [103, 10114],
+  104: [105, 10115],
+  109: [110, 10167],
   111: [112],
   116: [117],
   118: [119],
@@ -73,6 +74,16 @@ const NEXT_FORMS: Readonly<Record<number, readonly number[]>> = {
   140: [141],
   147: [148],
   148: [149],
+  10091: [10092],
+  10101: [10102],
+  10103: [10104],
+  10105: [10106],
+  10107: [10108],
+  10109: [10110],
+  10110: [10111],
+  10112: [10113],
+  10162: [10163],
+  10164: [10165],
 };
 
 const POINTS_FROM_FIRST_FORM = 50;
@@ -83,7 +94,7 @@ export const nextForms = (id: number): readonly number[] =>
 
 export const pointsToEvolve = (id: number): number | null => {
   if (nextForms(id).length === 0) return null;
-  return SPECIES[id - 1].stage === 0
+  return pokemonById(id).stage === 0
     ? POINTS_FROM_FIRST_FORM
     : POINTS_FROM_SECOND_FORM;
 };

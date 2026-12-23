@@ -1,5 +1,5 @@
 import mongoose, { HydratedDocument, InferSchemaType, Types } from 'mongoose';
-import { POKEDEX_SIZE } from '../pokedex/pokemon';
+import { POKEMON } from '../pokedex/pokemon';
 
 const growthSchema = new mongoose.Schema(
   {
@@ -31,10 +31,9 @@ const partnerSchema = new mongoose.Schema({
   pokemon_id: {
     type: Number,
     required: true,
-    min: 1,
-    max: POKEDEX_SIZE,
+    enum: POKEMON.map((pokemon) => pokemon.id),
   },
-  // By Pokémon number, for each one that has been the partner.
+  // By Pokémon id, for each one that has been the partner.
   growth: {
     type: Map,
     of: growthSchema,

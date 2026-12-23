@@ -1,4 +1,4 @@
-import { SPECIES, Species } from './pokemon';
+import { POKEMON, Species } from './pokemon';
 
 const SECOND_FORMS_FROM = 7;
 const FINAL_FORMS_FROM = 30;
@@ -16,7 +16,7 @@ export const pickPokemon = (
   reach: number,
   random: () => number = Math.random
 ): number | null => {
-  const left = SPECIES.filter((s) => !caught.has(s.id));
+  const left = POKEMON.filter((s) => !caught.has(s.id));
   const nonLegendary = left.filter((s) => !s.legendary);
   const legendary = left.filter((s) => s.legendary);
 

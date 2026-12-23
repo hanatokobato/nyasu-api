@@ -5,7 +5,7 @@ import { Encounter, EncounterDoc } from '../models/encounter';
 import { Learning, liveLearningsFilter } from '../models/learning';
 import { currentStreak, studyDay } from '../models/studyStreak';
 import { pickPokemon, rollShiny } from './pick';
-import { POKEDEX_SIZE, speciesName } from './pokemon';
+import { POKEMON, speciesName } from './pokemon';
 import { readPokedex } from './slots';
 
 type DeckCount = { _id: Types.ObjectId; count: number };
@@ -50,12 +50,12 @@ export const todayEncounter = async (
   { justStudied = false }: { justStudied?: boolean } = {}
 ): Promise<EncounterDoc | 'rest' | 'complete'> => {
   const day = studyDay(now);
-  // Checked first: the day of the 151st catch still shows that catch.
+  // Checked first: the day of the last catch still shows that catch.
   const today = await Encounter.findOne({ user_id: userId, day });
   if (today) return today;
 
   const caught = new Set((await readPokedex(userId)).keys());
-  if (caught.size >= POKEDEX_SIZE) return 'complete';
+  if (caught.size >= POKEMON.length) return 'complete';
   if (!justStudied && !(await somethingToStudy(userId, now))) return 'rest';
 
   const { streakDays, studiedToday } = await currentStreak(userId, now);

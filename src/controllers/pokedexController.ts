@@ -9,7 +9,7 @@ import {
   partnerToday,
   pickPartner,
 } from '../pokedex/partner';
-import { POKEDEX_SIZE, speciesName } from '../pokedex/pokemon';
+import { FORMS, POKEDEX_SIZE, speciesName } from '../pokedex/pokemon';
 
 const getToday = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -51,6 +51,7 @@ const getPokedex = catchAsync(
       success: true,
       data: {
         total: POKEDEX_SIZE,
+        forms: FORMS,
         caught: caught.map((pokemon) => {
           const { points, words } = growthOf(partner, pokemon.id);
           return {
