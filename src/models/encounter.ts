@@ -1,5 +1,5 @@
 import mongoose, { HydratedDocument, InferSchemaType, Types } from 'mongoose';
-import { POKEDEX_SIZE } from '../pokedex/pokemon';
+import { POKEMON } from '../pokedex/pokemon';
 
 // The wild Pokémon of one learner's Vietnam day (studyDay). One still
 // uncaught after its day has run away.
@@ -15,8 +15,7 @@ const encounterSchema = new mongoose.Schema({
   pokemon_id: {
     type: Number,
     required: true,
-    min: 1,
-    max: POKEDEX_SIZE,
+    enum: POKEMON.map((pokemon) => pokemon.id),
   },
   caught_at: {
     type: Date,

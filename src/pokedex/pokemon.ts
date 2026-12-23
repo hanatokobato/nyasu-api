@@ -162,4 +162,67 @@ export const SPECIES: readonly Species[] = [
   { id: 151, name: 'Mew', stage: 0, legendary: true },
 ];
 
-export const speciesName = (id: number): string => SPECIES[id - 1].name;
+export type Region = 'Alola' | 'Galar';
+
+export interface Form {
+  // PokeAPI's id.
+  id: number;
+  // The National Pokédex number, shared with the usual form.
+  number: number;
+  region: Region;
+}
+
+// The Alolan and Galarian forms of No. 1-151. Each has its own Pokédex slot
+// and is caught, picked and evolved like any other Pokémon. The Pokédex page
+// shows them in this order.
+export const FORMS: readonly Form[] = [
+  { id: 10091, number: 19, region: 'Alola' },
+  { id: 10092, number: 20, region: 'Alola' },
+  { id: 10100, number: 26, region: 'Alola' },
+  { id: 10101, number: 27, region: 'Alola' },
+  { id: 10102, number: 28, region: 'Alola' },
+  { id: 10103, number: 37, region: 'Alola' },
+  { id: 10104, number: 38, region: 'Alola' },
+  { id: 10105, number: 50, region: 'Alola' },
+  { id: 10106, number: 51, region: 'Alola' },
+  { id: 10107, number: 52, region: 'Alola' },
+  { id: 10108, number: 53, region: 'Alola' },
+  { id: 10109, number: 74, region: 'Alola' },
+  { id: 10110, number: 75, region: 'Alola' },
+  { id: 10111, number: 76, region: 'Alola' },
+  { id: 10112, number: 88, region: 'Alola' },
+  { id: 10113, number: 89, region: 'Alola' },
+  { id: 10114, number: 103, region: 'Alola' },
+  { id: 10115, number: 105, region: 'Alola' },
+  { id: 10161, number: 52, region: 'Galar' },
+  { id: 10162, number: 77, region: 'Galar' },
+  { id: 10163, number: 78, region: 'Galar' },
+  { id: 10164, number: 79, region: 'Galar' },
+  { id: 10165, number: 80, region: 'Galar' },
+  { id: 10166, number: 83, region: 'Galar' },
+  { id: 10167, number: 110, region: 'Galar' },
+  { id: 10168, number: 122, region: 'Galar' },
+  { id: 10169, number: 144, region: 'Galar' },
+  { id: 10170, number: 145, region: 'Galar' },
+  { id: 10171, number: 146, region: 'Galar' },
+];
+
+const REGION_ADJECTIVES: Readonly<Record<Region, string>> = {
+  Alola: 'Alolan',
+  Galar: 'Galarian',
+};
+
+// Everything there is to catch. A form has the stage of its usual form.
+export const POKEMON: readonly Species[] = [
+  ...SPECIES,
+  ...FORMS.map(({ id, number, region }) => {
+    const usual = SPECIES[number - 1];
+    return { ...usual, id, name: `${REGION_ADJECTIVES[region]} ${usual.name}` };
+  }),
+];
+
+const BY_ID = new Map(POKEMON.map((pokemon) => [pokemon.id, pokemon]));
+
+export const pokemonById = (id: number): Species => BY_ID.get(id)!;
+
+export const speciesName = (id: number): string => pokemonById(id).name;
