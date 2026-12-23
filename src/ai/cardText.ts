@@ -87,13 +87,16 @@ const marksTheWord = (sentence: string, word: string): boolean => {
 };
 
 // Dịch nghĩa shows the word type, as in "(n) hành lý".
+const typedMeaning = (type: string, meaning: string): string =>
+  `(${type}) ${meaning}`;
+
 const toCardFields = (
   word: string,
   answer: CardAnswer,
   sentence: string
 ): CardFields => ({
   word,
-  translate: `(${answer.word_type}) ${answer.meaning_vi}`,
+  translate: typedMeaning(answer.word_type, answer.meaning_vi),
   spelling: answer.ipa,
   example: { sentence, translate: answer.example_vi },
 });
@@ -106,4 +109,5 @@ export {
   hasMarkup,
   marksTheWord,
   toCardFields,
+  typedMeaning,
 };

@@ -40,7 +40,8 @@ const deckContext = async (
 // deck_id, the AI also gets the deck and its meanings for the word. When the
 // word looks wrong, a suggestion comes with the draft or instead of it.
 const createCardFill = catchAsync(async (req: Request, res: Response) => {
-  // Throws AppError 400 on a blank or too-long word, or a too-long sentence.
+  // Throws AppError 400 on a blank or too-long word, or a too-long sentence or
+  // meaning.
   const text = fillText(req.body);
 
   // Throws AppError 404 when deck_id names no deck.
