@@ -39,4 +39,4 @@ const nameSearchFilter = (search: unknown) => {
   };
 };
 
-export { nameSearchFilter };
+export { nameSearchFilter, LETTER_GROUPS, escapeRegExp };
