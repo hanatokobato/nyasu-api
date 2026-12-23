@@ -9,4 +9,13 @@ const normalText = (value: unknown): string =>
     .replace(/\s+/g, ' ')
     .toLowerCase();
 
-export { normalText };
+// A word as it is compared: a phone types ’ where a keyboard types ', and
+// "ice-cream" and "ice cream" are one word.
+const wordKey = (value: unknown): string =>
+  normalText(
+    String(value ?? '')
+      .replace(/[‘’]/g, "'")
+      .replace(/[-\u2010\u2011]/g, ' ')
+  );
+
+export { normalText, wordKey };

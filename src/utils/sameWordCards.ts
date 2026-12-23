@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { Card } from '../models/card';
 import { Deck } from '../models/deck';
-import { normalText } from './normalText';
+import { wordKey } from './normalText';
 
 // A card that already has a word (SPEC-repeated-word.md): its deck's name and
 // its meaning as saved.
@@ -18,12 +18,12 @@ interface CardWord {
   fields?: { word?: unknown; translate?: unknown };
 }
 
-// Every card whose word matches `word` by normalText, in a deck that still
+// Every card whose word matches `word` by wordKey, in a deck that still
 // exists, newest first. Words are compared in code, as the suggestion route
 // does, so no pattern is ever built from what the admin typed. At this app's
 // size, reading every card's word is fast.
 const findSameWordCards = async (word: string): Promise<SameWordCard[]> => {
-  const wanted = normalText(word);
+  const wanted = wordKey(word);
   const cards = (
     await Card.find({}, { deck_id: 1, 'fields.word': 1, 'fields.translate': 1 })
       .sort({ _id: -1 })
@@ -31,7 +31,7 @@ const findSameWordCards = async (word: string): Promise<SameWordCard[]> => {
   ).filter(
     (card) =>
       typeof card.fields?.word === 'string' &&
-      normalText(card.fields.word) === wanted
+      wordKey(card.fields.word) === wanted
   );
   if (cards.length === 0) return [];
 

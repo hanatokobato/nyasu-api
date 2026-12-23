@@ -38,6 +38,12 @@ const cardParams = (req: Request) => {
       ? parseJsonField(el, req.body[el])
       : req.body[el];
   });
+  // A space at the end would be a letter box of its own in the quiz.
+  const { fields } = permittedParams;
+  if (typeof fields?.word === 'string') {
+    fields.word = fields.word.trim();
+    if (!fields.word) throw new AppError('The word must not be blank.', 400);
+  }
   const file = uploadedFile(req);
   if (file) {
     let filePath;

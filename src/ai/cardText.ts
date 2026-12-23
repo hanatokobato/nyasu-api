@@ -1,3 +1,5 @@
+import { wordKey } from '../utils/normalText';
+
 // The rules for card text the AI writes, shared by card-fill (one word) and
 // word-suggest (words for a deck): SPEC-card-fill.md, SPEC-word-suggest.md.
 
@@ -55,15 +57,32 @@ const ANSWER_PROPERTIES = {
 // than left for a quick save to store.
 const hasMarkup = (text: string): boolean => /[<>]/.test(text);
 
+// These stand for other words in a phrase: "take sb for granted".
+const PLACEHOLDERS = ['sb', 'sth', 'somebody', 'something', 'someone'];
+
+// A phrase changes with its sentence: "am fond of" for "be fond of". A part
+// counts as the phrase when it is about as long and has one of its words.
+const isFormOfPhrase = (part: string, phrase: string): boolean => {
+  const words = wordKey(phrase).split(' ');
+  const kept = words.filter((word) => !PLACEHOLDERS.includes(word));
+  const used = wordKey(part).split(' ');
+  return (
+    words.length > 1 &&
+    used.length >= kept.length &&
+    used.length <= words.length + 2 &&
+    kept.some((word) => used.includes(word))
+  );
+};
+
 // The review page builds two quizzes from the **marks**: fillblank puts a blank
-// there, and translate puts the card's word there. So a sentence must mark
-// exactly one part, and that part must be the word, capitals aside.
+// there, and translate underlines that part. So a sentence must mark exactly
+// one part, and that part must be the word, or the phrase in another form.
 const marksTheWord = (sentence: string, word: string): boolean => {
   const parts = sentence.split('**');
   return (
     parts.length === 3 &&
     !parts.some((part) => part.includes('*')) &&
-    parts[1].toLowerCase() === word.toLowerCase()
+    (wordKey(parts[1]) === wordKey(word) || isFormOfPhrase(parts[1], word))
   );
 };
 

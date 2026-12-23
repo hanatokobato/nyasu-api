@@ -37,7 +37,8 @@ const deckContext = async (
 
 // POST /cards/fill (SPEC-card-fill.md): a draft of a new card's fields from the
 // word the admin typed, and the admin's own sentence if there is one. With a
-// deck_id, the AI also gets the deck and its meanings for the word.
+// deck_id, the AI also gets the deck and its meanings for the word. When the
+// word looks wrong, a suggestion comes with the draft or instead of it.
 const createCardFill = catchAsync(async (req: Request, res: Response) => {
   // Throws AppError 400 on a blank or too-long word, or a too-long sentence.
   const text = fillText(req.body);
@@ -47,10 +48,10 @@ const createCardFill = catchAsync(async (req: Request, res: Response) => {
 
   // Throws AppError: 503 when an AI_* setting is missing, 429 when the free
   // quota is used up, 502 on any other provider or schema failure.
-  const fields = await fillCard(text, deck);
+  const filled = await fillCard(text, deck);
 
   // Nothing is stored: a card is written only when the admin presses Lưu.
-  res.status(200).json({ success: true, data: { fields } });
+  res.status(200).json({ success: true, data: filled });
 });
 
 export { createCardFill };
