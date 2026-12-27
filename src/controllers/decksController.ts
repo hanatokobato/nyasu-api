@@ -27,6 +27,19 @@ import { QUOTA_USED_UP } from '../ai/client';
 // Without them, neither press could make a picture.
 const PHOTO_SETTINGS_MISSING = 'AI_IMAGE_* and AI_* settings must all be set.';
 
+const DUPLICATE_KEY = 11000;
+
+// Runs a deck's save. The name is a deck's only unique field, so a duplicate
+// key means that another deck has the name.
+const saveDeck = async <T>(save: PromiseLike<T>): Promise<T> => {
+  try {
+    return await save;
+  } catch (err) {
+    if ((err as { code?: number }).code !== DUPLICATE_KEY) throw err;
+    throw new AppError('Đã có chủ đề tên này.', 409);
+  }
+};
+
 const deckParams = (req: Request) => {
   const allowedFields = ['name', 'description'];
   const permittedParams: { [key: string]: any } = {};
@@ -209,7 +222,7 @@ const createDeckPhotos = catchAsync(
 
 const createDeck = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const deck = await Deck.create(deckParams(req));
+    const deck = await saveDeck(Deck.create(deckParams(req)));
     const pending = queueIfNeeded(deck);
 
     res.status(201).json({
@@ -226,10 +239,12 @@ const updateDeck = catchAsync(
     const update = req.file
       ? { ...deckParams(req), $unset: { photoSource: 1, photoName: 1 } }
       : deckParams(req);
-    const deck = await Deck.findByIdAndUpdate(req.params.id, update, {
-      new: true,
-      runValidators: true,
-    });
+    const deck = await saveDeck(
+      Deck.findByIdAndUpdate(req.params.id, update, {
+        new: true,
+        runValidators: true,
+      })
+    );
     if (!deck) return next(new AppError('Deck not found!', 404));
     const pending = queueIfNeeded(deck);
 
