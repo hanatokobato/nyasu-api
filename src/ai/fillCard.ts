@@ -1,5 +1,5 @@
 import { AppError } from '../utils/appError';
-import { wordKey } from '../utils/normalText';
+import { normalText, wordKey } from '../utils/normalText';
 import {
   ANSWER_FIELDS,
   ANSWER_PROPERTIES,
@@ -18,7 +18,9 @@ import { chatCompletion } from './client';
 export interface FillText {
   word: string;
   sentence: string; // '' when the admin typed none
-  meaning: string; // the suggested word's, as in "(v) bất đồng"; '' for none
+  // The suggested word's or one of `other_meanings`, as in "(v) bất đồng";
+  // '' for none.
+  meaning: string;
 }
 
 // The deck a new card is for (SPEC-repeated-word.md), read by the controller:
@@ -47,14 +49,19 @@ export interface WordSuggestion {
   translate?: string;
 }
 
-// At least one of the two is there.
+// At least one of `fields` and `suggestion` is there. `other_meanings` comes
+// only with fields and no suggestion (SPEC-meaning-list.md): the word's other
+// meanings, as in "(n) bờ sông". One of them sent back as `meaning` fills the
+// card about it.
 export interface CardFill {
   fields?: CardFields;
   suggestion?: WordSuggestion;
+  other_meanings?: string[];
 }
 
 const MAX_SENTENCE = 300;
 const MAX_MEANING = 200;
+const MAX_OTHER_MEANINGS = 4;
 
 // Every field required: optional fields misbehave in Gemini's
 // OpenAI-compatible mode. The word check comes first, so the AI decides on the
@@ -67,6 +74,17 @@ const SCHEMA = {
     proper_word_type: { type: 'string', enum: WORD_TYPES },
     proper_meaning_vi: { type: 'string' },
     ...ANSWER_PROPERTIES,
+    other_meanings: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          word_type: ANSWER_PROPERTIES.word_type,
+          meaning_vi: ANSWER_PROPERTIES.meaning_vi,
+        },
+        required: ['word_type', 'meaning_vi'],
+      },
+    },
   },
   required: [
     'word_check',
@@ -74,6 +92,7 @@ const SCHEMA = {
     'proper_word_type',
     'proper_meaning_vi',
     ...ANSWER_FIELDS,
+    'other_meanings',
   ],
 };
 
@@ -88,7 +107,7 @@ const INSTRUCTIONS = [
   '- several_words: separate words that each need a card, such as "excuse, reason", and not one phrase.',
   '- unknown: none of these, such as random letters.',
   'For ok, several_words and unknown, proper_word is the word as typed, proper_word_type is n and proper_meaning_vi is "-". Otherwise, proper_word_type is the part of speech of proper_word that is closest to the word as typed, and proper_meaning_vi is its meaning in Vietnamese, in a few words, without the part of speech.',
-  'For misspelled, not_english, several_words and unknown, the other fields are not used: answer n for word_type and "-" for the rest. For ok and other_form, write them about the word as typed.',
+  'For misspelled, not_english, several_words and unknown, the other fields are not used: answer n for word_type, an empty list for other_meanings and "-" for the rest. For ok and other_form, write them about the word as typed.',
   'Choose one meaning of the word. When the message has a "meaning", with the part of speech in brackets, the learner chose it: use that part of speech and that meaning. Otherwise, when the sentence is not empty, choose the meaning the word has in that sentence. When it is empty, choose the most common meaning that fits the deck and is not in "avoid_meanings"; if there is none, choose the most common meaning.',
   'Answer with JSON only, matching the schema:',
   '- word_type: the part of speech of the word in the meaning you chose: n, v, adj, adv, prep, conj, pron, det, interj, or phr for a phrase of several words',
@@ -96,6 +115,7 @@ const INSTRUCTIONS = [
   '- meaning_vi: that meaning in Vietnamese, in a few words, without the part of speech',
   '- example_en: when the sentence is empty, one new short English sentence that uses the word with that meaning, in exactly the form given and not in another form such as a plural or a past tense, with the word wrapped in double asterisks; for the word "borrow": Can I **borrow** your pen? Only a phrase may change as the grammar needs; for "be fond of": I **am fond of** cats. Otherwise, the sentence unchanged.',
   '- example_vi: a natural Vietnamese translation of example_en, without asterisks',
+  `- other_meanings: the other meanings of the word as typed that a learner is likely to meet, the most common first, at most ${MAX_OTHER_MEANINGS}, each with its word_type and its meaning_vi, written as above. Leave out the meaning you chose and the same meaning in other words, the meanings in "avoid_meanings", and rare or technical meanings. An empty list when there are none, or when the sentence is not empty.`,
 ].join('\n');
 
 // Throws AppError 400 on a blank or too-long word, or a too-long sentence or
@@ -145,16 +165,33 @@ const parseJson = (content: string): RawAnswer => {
   }
 };
 
-// The suggested word's type and meaning, or undefined when they can't be
-// shown: the suggestion helps without them.
-const properMeaning = (answer: RawAnswer): string | undefined => {
-  const { proper_word_type: type, proper_meaning_vi: meaning } = answer ?? {};
+// A type and meaning as the form shows them, or undefined when they can't be.
+const shownMeaning = (type: unknown, meaning: unknown): string | undefined => {
   if (typeof type !== 'string' || !WORD_TYPES.includes(type)) return undefined;
   if (typeof meaning !== 'string' || meaning.trim() === '') return undefined;
   const translate = typedMeaning(type, meaning.trim());
   return hasMarkup(meaning) || translate.length > MAX_MEANING
     ? undefined
     : translate;
+};
+
+// The AI's other meanings that can be shown, without the ones in `taken`: a
+// meaning there may have no word type, as on a card typed by hand. Never
+// throws: a fill is worth having without its list.
+const otherMeanings = (answer: RawAnswer, taken: string[]): string[] => {
+  const items = answer?.other_meanings;
+  if (!Array.isArray(items)) return [];
+  const seen = new Set(taken.map(normalText));
+  const kept: string[] = [];
+  for (const item of items) {
+    const shown = shownMeaning(item?.word_type, item?.meaning_vi);
+    if (!shown) continue;
+    if (seen.has(normalText(shown)) || seen.has(normalText(item.meaning_vi)))
+      continue;
+    seen.add(normalText(shown));
+    kept.push(shown);
+  }
+  return kept.slice(0, MAX_OTHER_MEANINGS);
 };
 
 // A form keeps its word's type: excuses and excuse are both nouns. A word of
@@ -187,7 +224,11 @@ const suggestionFrom = (
   }
   if (wordKey(word) === wordKey(typedWord)) return undefined;
   if (reason === 'other_form' && isOwnWord(answer)) return undefined;
-  const translate = properMeaning(answer);
+  // The suggestion helps without its type and meaning.
+  const translate = shownMeaning(
+    answer?.proper_word_type,
+    answer?.proper_meaning_vi
+  );
   return translate ? { reason, word, translate } : { reason, word };
 };
 
@@ -259,7 +300,17 @@ const fillCard = async (
   );
   const answer = parseJson(content);
   const suggestion = suggestionFrom(answer, text.word);
-  if (!suggestion) return { fields: fieldsFrom(text, answer) };
+  if (!suggestion) {
+    const fields = fieldsFrom(text, answer);
+    // A typed sentence decides the meaning, so there is nothing to choose.
+    if (text.sentence) return { fields };
+    const others = otherMeanings(answer, [
+      fields.translate,
+      text.meaning,
+      ...(deck?.avoidMeanings ?? []),
+    ]);
+    return others.length > 0 ? { fields, other_meanings: others } : { fields };
+  }
   if (suggestion.reason !== 'other_form') return { suggestion };
   try {
     return { fields: fieldsFrom(text, answer), suggestion };
