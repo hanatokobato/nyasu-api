@@ -7,6 +7,7 @@ import { Card, CardDoc } from '../models/card';
 import { Reminder } from '../models/reminder';
 import { catchIfDone } from '../pokedex/encounters';
 import { addPartnerWords } from '../pokedex/partner';
+import { afterReview, firstReviewAt } from '../utils/reviewSchedule';
 import { shuffle, uniq } from 'lodash';
 
 interface ILearningParams {
@@ -15,10 +16,6 @@ interface ILearningParams {
 }
 
 const WORD_LEVELS = ['level_1', 'level_2', 'level_3', 'level_4', 'level_5'];
-
-// Days until the next review at each level. A right answer moves a word up a
-// level and a wrong one back to level 1, so known words come back less often.
-const REVIEW_INTERVAL_DAYS = [1, 3, 7, 14, 30];
 
 const learningParams: (req: Request) => ILearningParams = (req: Request) => {
   const allowedFields = ['card_ids', 'deck_id'];
@@ -110,12 +107,10 @@ const getReviews = catchAsync(
 const addLearning = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const added_at = new Date();
-    // The first review comes within the hour; later ones follow the levels.
-    const next_review_at = moment(added_at).add(60, 'm').toDate();
     const params = {
       ...learningParams(req),
       added_at,
-      next_review_at,
+      next_review_at: firstReviewAt(added_at),
       level: 1,
       user_id: req.currentUser?.id,
     };
@@ -169,12 +164,7 @@ const editLearningsAttributes = async (
     .map((l) => String(l.card_id));
   learnings.forEach((learning) => {
     learning.last_reviewed_at = current;
-    learning.level = isPassed
-      ? Math.min(learning.level + 1, REVIEW_INTERVAL_DAYS.length)
-      : 1;
-    learning.next_review_at = moment(current)
-      .add(REVIEW_INTERVAL_DAYS[learning.level - 1], 'd')
-      .toDate();
+    learning.set(afterReview(learning.level, isPassed, current));
   });
   return { learnings, dueCards };
 };

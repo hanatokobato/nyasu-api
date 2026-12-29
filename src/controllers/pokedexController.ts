@@ -10,17 +10,34 @@ import {
   pickPartner,
 } from '../pokedex/partner';
 import { FORMS, POKEDEX_SIZE, speciesName } from '../pokedex/pokemon';
+import { skillsDueCount, unlockedSkillNames } from '../pokedex/skillProgress';
+
+// Today's Pokémon shows even when the rest of the answer can't be read.
+const orElse =
+  <T>(fallback: T) =>
+  (err: unknown) => {
+    console.error(err);
+    return fallback;
+  };
+
+const partnerWithSkills = async (userId: string) => {
+  const { partner, can_pick_partner } = await partnerToday(userId);
+  const skills =
+    partner &&
+    (await unlockedSkillNames(userId, partner.id).catch(orElse<string[]>([])));
+  return { partner: partner && { ...partner, skills }, can_pick_partner };
+};
 
 const getToday = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const userId = req.currentUser!.id;
-    const [today, partner] = await Promise.all([
-      todayEncounter(userId, new Date()),
-      // Today's Pokémon shows even when the partner can't be read.
-      partnerToday(userId).catch((err) => {
-        console.error(err);
-        return { partner: null, can_pick_partner: false };
-      }),
+    const now = new Date();
+    const [today, partner, skillsDue] = await Promise.all([
+      todayEncounter(userId, now),
+      partnerWithSkills(userId).catch(
+        orElse({ partner: null, can_pick_partner: false })
+      ),
+      skillsDueCount(userId, now).catch(orElse(0)),
     ]);
     const encounter =
       today === 'rest' || today === 'complete'
@@ -35,16 +52,21 @@ const getToday = catchAsync(
             caught_at: today.caught_at,
           };
 
-    res.status(200).json({ success: true, data: { ...encounter, ...partner } });
+    res.status(200).json({
+      success: true,
+      data: { ...encounter, ...partner, skills_due: skillsDue },
+    });
   }
 );
 
 const getPokedex = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const userId = req.currentUser!.id;
-    const [{ caught, ran_away }, partner] = await Promise.all([
-      pokedexSummary(userId, new Date()),
+    const now = new Date();
+    const [{ caught, ran_away }, partner, skillsDue] = await Promise.all([
+      pokedexSummary(userId, now),
       Partner.findOne({ user_id: userId }),
+      skillsDueCount(userId, now),
     ]);
 
     res.status(200).json({
@@ -63,6 +85,7 @@ const getPokedex = catchAsync(
         }),
         ran_away,
         partner_id: partner?.pokemon_id ?? null,
+        skills_due: skillsDue,
       },
     });
   }
