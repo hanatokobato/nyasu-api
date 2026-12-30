@@ -209,7 +209,7 @@ const isOwnWord = (answer: RawAnswer): boolean => {
 // Undefined when the typed word is the one to learn.
 const suggestionFrom = (
   answer: RawAnswer,
-  typedWord: string
+  { word: typedWord, meaning }: FillText
 ): WordSuggestion | undefined => {
   const wordCheck = answer?.word_check;
   if (wordCheck === 'ok') return undefined;
@@ -224,11 +224,12 @@ const suggestionFrom = (
   }
   if (wordKey(word) === wordKey(typedWord)) return undefined;
   if (reason === 'other_form' && isOwnWord(answer)) return undefined;
-  // The suggestion helps without its type and meaning.
-  const translate = shownMeaning(
-    answer?.proper_word_type,
-    answer?.proper_meaning_vi
-  );
+  // A form means what its word means, so a chosen meaning goes with both: the
+  // live model gave pupil (n) học sinh for "pupils" with (n) đồng tử chosen
+  // (2026-12-30). The suggestion helps without its type and meaning.
+  const translate =
+    (reason === 'other_form' && meaning) ||
+    shownMeaning(answer?.proper_word_type, answer?.proper_meaning_vi);
   return translate ? { reason, word, translate } : { reason, word };
 };
 
@@ -299,25 +300,29 @@ const fillCard = async (
     SCHEMA
   );
   const answer = parseJson(content);
-  const suggestion = suggestionFrom(answer, text.word);
-  if (!suggestion) {
-    const fields = fieldsFrom(text, answer);
-    // A typed sentence decides the meaning, so there is nothing to choose.
-    if (text.sentence) return { fields };
-    const others = otherMeanings(answer, [
-      fields.translate,
-      text.meaning,
-      ...(deck?.avoidMeanings ?? []),
-    ]);
-    return others.length > 0 ? { fields, other_meanings: others } : { fields };
-  }
-  if (suggestion.reason !== 'other_form') return { suggestion };
+  const suggestion = suggestionFrom(answer, text);
+  if (suggestion && suggestion.reason !== 'other_form') return { suggestion };
+  let fields: CardFields;
   try {
-    return { fields: fieldsFrom(text, answer), suggestion };
-  } catch {
+    fields = fieldsFrom(text, answer);
+  } catch (e) {
     // For "to borrow" the example marks "borrow": the suggestion still helps.
-    return { suggestion };
+    if (suggestion) return { suggestion };
+    throw e;
   }
+  // A typed sentence decides the meaning, so there is nothing to choose.
+  const others = text.sentence
+    ? []
+    : otherMeanings(answer, [
+        fields.translate,
+        text.meaning,
+        ...(deck?.avoidMeanings ?? []),
+      ]);
+  return {
+    fields,
+    ...(suggestion && { suggestion }),
+    ...(others.length > 0 && { other_meanings: others }),
+  };
 };
 
 export { fillCard, fillText };
