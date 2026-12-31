@@ -7,6 +7,7 @@ import { Card, CardDoc } from '../models/card';
 import { Reminder } from '../models/reminder';
 import { catchIfDone } from '../pokedex/encounters';
 import { addPartnerWords } from '../pokedex/partner';
+import { practiceCards } from '../utils/practiceCards';
 import { afterReview, firstReviewAt } from '../utils/reviewSchedule';
 import { shuffle, uniq } from 'lodash';
 
@@ -101,6 +102,14 @@ const getReviews = catchAsync(
           .filter((card): card is CardDoc => card !== null),
       },
     });
+  }
+);
+
+const getPractice = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const cards = await practiceCards(req.currentUser!.id);
+
+    res.status(200).json({ success: true, data: { cards } });
   }
 );
 
@@ -205,4 +214,10 @@ const updateLearnings = catchAsync(
   }
 );
 
-export { addLearning, getLearnings, getReviews, updateLearnings };
+export {
+  addLearning,
+  getLearnings,
+  getPractice,
+  getReviews,
+  updateLearnings,
+};
