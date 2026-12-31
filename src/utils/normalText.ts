@@ -18,4 +18,10 @@ const wordKey = (value: unknown): string =>
       .replace(/[-\u2010\u2011]/g, ' ')
   );
 
-export { normalText, wordKey };
+// A sentence as it is compared (SPEC-write-sentence.md): capitals and the
+// marks between words don't make it another sentence. Apostrophes do: its and
+// it's are two words.
+const sentenceKey = (value: unknown): string =>
+  wordKey(String(value ?? '').replace(/[.,!?;:…"“”]/g, ' '));
+
+export { normalText, sentenceKey, wordKey };
