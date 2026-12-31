@@ -7,6 +7,7 @@ import { Card, CardDoc } from '../models/card';
 import { Reminder } from '../models/reminder';
 import { catchIfDone } from '../pokedex/encounters';
 import { addPartnerWords } from '../pokedex/partner';
+import { queueSentences } from '../sentences/sentenceQueue';
 import { practiceCards } from '../utils/practiceCards';
 import { afterReview, firstReviewAt } from '../utils/reviewSchedule';
 import { shuffle, uniq } from 'lodash';
@@ -206,6 +207,10 @@ const updateLearnings = catchAsync(
         uniq([...passed.dueCards, ...failed.dueCards]).length
       );
     }
+    // The answer doesn't wait: the AI writes the new sentences of the words
+    // that moved up a little later, or leaves them without. Only words that were
+    // due, so a save sent twice asks once.
+    queueSentences(passed.dueCards).catch((err) => console.error(err));
 
     res.status(200).json({
       success: true,

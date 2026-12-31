@@ -57,14 +57,28 @@ const ANSWER_PROPERTIES = {
 // than left for a quick save to store.
 const hasMarkup = (text: string): boolean => /[<>]/.test(text);
 
+// Markup, or a letter of another alphabet: the AI once wrote "mạoাফ từ" for
+// "mạo từ". English and Vietnamese both use Latin letters.
+const STRAY = new RegExp(
+  '[<>]|[^\\p{Script=Latin}\\p{Script=Common}\\p{Script=Inherited}]',
+  'u'
+);
+const hasStray = (text: string): boolean => STRAY.test(text);
+
 // These stand for other words in a phrase: "take sb for granted".
 const PLACEHOLDERS = ['sb', 'sth', 'somebody', 'something', 'someone'];
+
+// Also as "sb/sth" or "(sb)".
+const isPlaceholder = (word: string): boolean =>
+  word
+    .split(/[/()]/)
+    .every((part) => part === '' || PLACEHOLDERS.includes(part));
 
 // A phrase changes with its sentence: "am fond of" for "be fond of". A part
 // counts as the phrase when it is about as long and has one of its words.
 const isFormOfPhrase = (part: string, phrase: string): boolean => {
   const words = wordKey(phrase).split(' ');
-  const kept = words.filter((word) => !PLACEHOLDERS.includes(word));
+  const kept = words.filter((word) => !isPlaceholder(word));
   const used = wordKey(part).split(' ');
   return (
     words.length > 1 &&
@@ -107,6 +121,7 @@ export {
   MAX_WORD,
   WORD_TYPES,
   hasMarkup,
+  hasStray,
   marksTheWord,
   toCardFields,
   typedMeaning,

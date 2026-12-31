@@ -24,4 +24,10 @@ const wordKey = (value: unknown): string =>
 const sentenceKey = (value: unknown): string =>
   wordKey(String(value ?? '').replace(/[.,!?;:…"“”]/g, ' '));
 
-export { normalText, sentenceKey, wordKey };
+// `part` in `sentence`, as whole words.
+const holdsWords = (sentence: string, part: string): boolean => {
+  const key = sentenceKey(part);
+  return key !== '' && ` ${sentenceKey(sentence)} `.includes(` ${key} `);
+};
+
+export { holdsWords, normalText, sentenceKey, wordKey };
