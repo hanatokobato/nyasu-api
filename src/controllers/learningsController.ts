@@ -7,6 +7,7 @@ import { Card, CardDoc } from '../models/card';
 import { Reminder } from '../models/reminder';
 import { catchIfDone } from '../pokedex/encounters';
 import { addPartnerWords } from '../pokedex/partner';
+import { withLevelExamples } from '../sentences/levelExamples';
 import { queueSentences } from '../sentences/sentenceQueue';
 import { practiceCards } from '../utils/practiceCards';
 import { afterReview, firstReviewAt } from '../utils/reviewSchedule';
@@ -94,14 +95,14 @@ const getReviews = catchAsync(
       user_id: req.currentUser!.id,
     }).populate<{ card: CardDoc | null }>('card');
 
+    // A learning outlives its card when the card is deleted; skip those.
+    const learned = shuffle(reviews).flatMap(({ card, level }) =>
+      card ? [{ card, level }] : []
+    );
+
     res.status(200).json({
       success: true,
-      data: {
-        // A learning outlives its card when the card is deleted; skip those.
-        cards: shuffle(reviews)
-          .map((r) => r.card)
-          .filter((card): card is CardDoc => card !== null),
-      },
+      data: { cards: await withLevelExamples(learned) },
     });
   }
 );
