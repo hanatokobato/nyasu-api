@@ -2,6 +2,7 @@ import express from 'express';
 import * as cardsController from './../controllers/cardsController';
 import * as authController from './../controllers/authController';
 import * as translationsController from './../controllers/translationsController';
+import * as sentenceCheckController from './../controllers/sentenceCheckController';
 import * as cardFillController from './../controllers/cardFillController';
 import * as sameWordController from './../controllers/sameWordController';
 import * as cardSearchController from './../controllers/cardSearchController';
@@ -69,6 +70,10 @@ router
 router
   .route('/:id/translation')
   .post(authController.protect, translationsController.createTranslation);
+
+router
+  .route('/:id/sentence-check')
+  .post(authController.protect, sentenceCheckController.createSentenceCheck);
 
 router
   .route('/attachments')

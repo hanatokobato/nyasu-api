@@ -11,5 +11,6 @@ router
   .put(protect, learningsController.updateLearnings);
 
 router.route('/reviews').get(protect, learningsController.getReviews);
+router.route('/practice').get(protect, learningsController.getPractice);
 
 export { router as learningRouter };
