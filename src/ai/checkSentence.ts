@@ -1,6 +1,7 @@
 import { CardDoc } from '../models/card';
 import { AppError } from '../utils/appError';
-import { sentenceKey } from '../utils/normalText';
+import { holdsWords, sentenceKey } from '../utils/normalText';
+import { hasStray } from './cardText';
 import { chatCompletion } from './client';
 
 // Only this text leaves the server (SPEC-write-sentence.md): the card's word
@@ -93,17 +94,10 @@ const sentenceText = (card: CardDoc, body: unknown): SentenceText => {
   };
 };
 
-// Markup, or a letter of another alphabet: the AI once wrote "mạoাফ từ" for
-// "mạo từ". English and Vietnamese both use Latin letters.
-const STRAY = new RegExp(
-  '[<>]|[^\\p{Script=Latin}\\p{Script=Common}\\p{Script=Inherited}]',
-  'u'
-);
-
 // Whether the AI added such text. A learner may write "I <3 my dog" or a word
 // in another alphabet, and then the answer can hold it too.
 const addsStray = (text: string, sentence: string): boolean =>
-  STRAY.test(text) && !STRAY.test(sentence);
+  hasStray(text) && !hasStray(sentence);
 
 const parseJson = (content: string): Record<string, unknown> | null => {
   try {
@@ -123,12 +117,6 @@ const sameSentence = (a: string, b: string): boolean =>
 
 // The AI may answer "-" when it has nothing to say.
 const hasWords = (text: string): boolean => sentenceKey(text) !== '';
-
-// `part` in `sentence`, as whole words.
-const holdsWords = (sentence: string, part: string): boolean => {
-  const key = sentenceKey(part);
-  return key !== '' && ` ${sentenceKey(sentence)} `.includes(` ${key} `);
-};
 
 // The AI's mistakes that can be shown: about words the learner wrote, and with
 // a real change and its reason. A blank `right` is a change too: the words only

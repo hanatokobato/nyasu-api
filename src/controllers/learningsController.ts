@@ -7,6 +7,8 @@ import { Card, CardDoc } from '../models/card';
 import { Reminder } from '../models/reminder';
 import { catchIfDone } from '../pokedex/encounters';
 import { addPartnerWords } from '../pokedex/partner';
+import { withLevelExamples } from '../sentences/levelExamples';
+import { queueSentences } from '../sentences/sentenceQueue';
 import { practiceCards } from '../utils/practiceCards';
 import { afterReview, firstReviewAt } from '../utils/reviewSchedule';
 import { shuffle, uniq } from 'lodash';
@@ -93,14 +95,14 @@ const getReviews = catchAsync(
       user_id: req.currentUser!.id,
     }).populate<{ card: CardDoc | null }>('card');
 
+    // A learning outlives its card when the card is deleted; skip those.
+    const learned = shuffle(reviews).flatMap(({ card, level }) =>
+      card ? [{ card, level }] : []
+    );
+
     res.status(200).json({
       success: true,
-      data: {
-        // A learning outlives its card when the card is deleted; skip those.
-        cards: shuffle(reviews)
-          .map((r) => r.card)
-          .filter((card): card is CardDoc => card !== null),
-      },
+      data: { cards: await withLevelExamples(learned) },
     });
   }
 );
@@ -206,6 +208,10 @@ const updateLearnings = catchAsync(
         uniq([...passed.dueCards, ...failed.dueCards]).length
       );
     }
+    // The answer doesn't wait: the AI writes the new sentences of the words
+    // that moved up a little later, or leaves them without. Only words that were
+    // due, so a save sent twice asks once.
+    queueSentences(passed.dueCards).catch((err) => console.error(err));
 
     res.status(200).json({
       success: true,
