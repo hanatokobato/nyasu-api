@@ -8,6 +8,14 @@ export interface ChatMessage {
   content: string;
 }
 
+// For a caller the usual model and time limit don't suit.
+interface CallOptions {
+  model?: string;
+  // How long the model thinks first; left out, the model's own default.
+  reasoning_effort?: 'low' | 'medium' | 'high';
+  answer_within_ms?: number;
+}
+
 interface AiSettings {
   baseUrl: string;
   model: string;
@@ -48,9 +56,10 @@ const aiModel = (): string => {
 const chatCompletion = async (
   messages: ChatMessage[],
   schemaName: string,
-  schema: object
+  schema: object,
+  { model, reasoning_effort, answer_within_ms }: CallOptions = {}
 ): Promise<string> => {
-  const { baseUrl, model, apiKey } = aiSettings();
+  const { baseUrl, model: usualModel, apiKey } = aiSettings();
   const url = `${baseUrl.replace(/\/?$/, '/')}chat/completions`;
   const response = await fetch(url, {
     method: 'POST',
@@ -59,14 +68,16 @@ const chatCompletion = async (
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model,
+      model: model ?? usualModel,
+      // JSON leaves it out when it is undefined.
+      reasoning_effort,
       messages,
       response_format: {
         type: 'json_schema',
         json_schema: { name: schemaName, schema },
       },
     }),
-    signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
+    signal: AbortSignal.timeout(answer_within_ms ?? ANSWER_WITHIN_MS),
   }).catch(() => {
     throw new AppError('The AI provider did not answer.', 502);
   });
