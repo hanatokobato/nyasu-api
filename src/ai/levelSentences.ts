@@ -9,7 +9,13 @@ import {
   sentenceKey,
   wordKey,
 } from '../utils/normalText';
-import { hasStray, marksTheWord } from './cardText';
+import {
+  ended,
+  hasShortForm,
+  hasStray,
+  isPieceOfWord,
+  marksTheWord,
+} from './cardText';
 import { chatCompletion } from './client';
 
 // Only this text leaves the server, and nothing about the learner.
@@ -79,19 +85,11 @@ const sentencesKey = ({ word, meaning }: WordText): string =>
     .update([wordKey(word), normalText(meaning), PROMPT_VERSION].join('\n'))
     .digest('hex');
 
-// What dictionaries write in a phrase for a person, a thing or a word such as
-// "my", also as "sb/sth", "sb's" or "(sb)". The AI once left them in: "She tends
-// to take sb for granted."
-const SHORT_FORM = new RegExp(
-  "(^|[^\\p{L}\\p{N}])(sb|smb|s\\.o|sth|smth|st|one['’]s)(?![\\p{L}\\p{N}])",
-  'iu'
-);
-
 // Marks on a piece of a word, as in "two **pencil**s": the gap would leave the
 // rest of the word standing.
 const marksAPiece = (sentence: string): boolean => {
   const [before, , after] = sentence.split('**');
-  return /[\p{L}\p{N}]$/u.test(before) || /^[\p{L}\p{N}]/u.test(after);
+  return isPieceOfWord(before, after);
 };
 
 // Whether a review can show it. The gap needs the word marked once, and the
@@ -105,15 +103,11 @@ const isGood = ({ sentence, translate }: LevelSentence, word: string) =>
   !marksAPiece(sentence) &&
   withoutMarks(sentence).length <= MAX_SENTENCE &&
   !holdsWords(sentence.replace(/\*\*.*\*\*/, ' '), word) &&
-  !SHORT_FORM.test(withoutMarks(sentence)) &&
-  !SHORT_FORM.test(translate);
+  !hasShortForm(withoutMarks(sentence)) &&
+  !hasShortForm(translate);
 
 const textIn = (value: unknown): string =>
   typeof value === 'string' ? value.trim() : '';
-
-// The AI sometimes leaves out the full stop at the end.
-const ended = (text: string): string =>
-  text === '' || /[.!?…]["'”’)]*$/.test(text) ? text : `${text}.`;
 
 const readSentences = (
   content: string,

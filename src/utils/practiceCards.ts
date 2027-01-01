@@ -1,13 +1,12 @@
-import { orderBy, shuffle } from 'lodash';
+import { orderBy, shuffle, sortBy } from 'lodash';
 import { Card, CardDoc } from '../models/card';
 import { Learning, liveLearningsFilter } from '../models/learning';
 
 const PRACTICE_CARDS = 10;
 
-// The words a learner writes a sentence with (SPEC-write-sentence.md): first
-// the ones answered wrong at their last review, then the ones studied last. In
-// mixed order, so the page doesn't open with the same word each time.
-const practiceCards = async (userId: string): Promise<CardDoc[]> => {
+// The words to practise next: first the ones answered wrong at their last
+// review, then the ones studied last.
+const studyList = async (userId: string): Promise<CardDoc[]> => {
   const learnings = await Learning.find(
     await liveLearningsFilter(userId),
     'card_id level last_reviewed_at added_at'
@@ -22,8 +21,14 @@ const practiceCards = async (userId: string): Promise<CardDoc[]> => {
     ],
     ['desc', 'desc']
   ).slice(0, PRACTICE_CARDS);
-  const cards = await Card.find({ _id: { $in: picked.map((l) => l.card_id) } });
-  return shuffle(cards);
+  const ids = picked.map((l) => String(l.card_id));
+  const cards = await Card.find({ _id: { $in: ids } });
+  return sortBy(cards, (card) => ids.indexOf(String(card.id)));
 };
 
-export { practiceCards };
+// The words a learner writes a sentence with (SPEC-write-sentence.md), in mixed
+// order, so the page doesn't open with the same word each time.
+const practiceCards = async (userId: string): Promise<CardDoc[]> =>
+  shuffle(await studyList(userId));
+
+export { practiceCards, studyList };

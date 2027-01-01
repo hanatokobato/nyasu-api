@@ -1,3 +1,4 @@
+import { findLastIndex } from 'lodash';
 import { wordKey } from '../utils/normalText';
 
 // The rules for card text the AI writes, shared by card-fill (one word) and
@@ -65,6 +66,19 @@ const STRAY = new RegExp(
 );
 const hasStray = (text: string): boolean => STRAY.test(text);
 
+// What dictionaries write in a phrase for a person, a thing or a word such as
+// "my", also as "sb/sth", "sb's" or "(sb)". The AI once left them in: "She tends
+// to take sb for granted."
+const SHORT_FORM = new RegExp(
+  "(^|[^\\p{L}\\p{N}])(sb|smb|s\\.o|sth|smth|st|one['’]s)(?![\\p{L}\\p{N}])",
+  'iu'
+);
+const hasShortForm = (text: string): boolean => SHORT_FORM.test(text);
+
+// The AI sometimes leaves out the full stop at the end.
+const ended = (text: string): string =>
+  text === '' || /[.!?…]["'”’)]*$/.test(text) ? text : `${text}.`;
+
 // These stand for other words in a phrase: "take sb for granted".
 const PLACEHOLDERS = ['sb', 'sth', 'somebody', 'something', 'someone'];
 
@@ -88,6 +102,23 @@ const isFormOfPhrase = (part: string, phrase: string): boolean => {
   );
 };
 
+// Whether `part` is long enough to reach the last word of the phrase that is
+// no placeholder: "him of" is not all of "remind sb of sth".
+const reachesTheEnd = (part: string, phrase: string): boolean => {
+  const words = wordKey(phrase).split(' ');
+  const last = findLastIndex(words, (word) => !isPlaceholder(word));
+  return wordKey(part).split(' ').length > last;
+};
+
+// Whether `part` is the card's word, or its phrase in another form.
+const isTheWord = (part: string, word: string): boolean =>
+  wordKey(part) === wordKey(word) || isFormOfPhrase(part, word);
+
+// Whether the text next to a marked part goes on without a break, as in
+// "two **pencil**s": then the part is only a piece of a word.
+const isPieceOfWord = (before: string, after: string): boolean =>
+  /[\p{L}\p{N}]$/u.test(before) || /^[\p{L}\p{N}]/u.test(after);
+
 // The review page builds two quizzes from the **marks**: fillblank puts a blank
 // there, and translate underlines that part. So a sentence must mark exactly
 // one part, and that part must be the word, or the phrase in another form.
@@ -96,7 +127,7 @@ const marksTheWord = (sentence: string, word: string): boolean => {
   return (
     parts.length === 3 &&
     !parts.some((part) => part.includes('*')) &&
-    (wordKey(parts[1]) === wordKey(word) || isFormOfPhrase(parts[1], word))
+    isTheWord(parts[1], word)
   );
 };
 
@@ -120,9 +151,14 @@ export {
   ANSWER_PROPERTIES,
   MAX_WORD,
   WORD_TYPES,
+  ended,
   hasMarkup,
+  hasShortForm,
   hasStray,
+  isPieceOfWord,
+  isTheWord,
   marksTheWord,
+  reachesTheEnd,
   toCardFields,
   typedMeaning,
 };
