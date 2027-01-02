@@ -1,4 +1,4 @@
-// Built from PokeAPI's species data; stages count evolutions within No. 1-649
+// Built from PokeAPI's species data; stages count evolutions within No. 1-721
 // only. A baby from a later generation doesn't count: Pikachu, No. 25, is still
 // a first form, though Pichu, No. 172, evolves into it.
 export interface Species {
@@ -8,7 +8,7 @@ export interface Species {
   legendary: boolean;
 }
 
-export const POKEDEX_SIZE = 649;
+export const POKEDEX_SIZE = 721;
 
 export const SPECIES: readonly Species[] = [
   { id: 1, name: 'Bulbasaur', stage: 0, legendary: false },
@@ -660,6 +660,78 @@ export const SPECIES: readonly Species[] = [
   { id: 647, name: 'Keldeo', stage: 0, legendary: true },
   { id: 648, name: 'Meloetta', stage: 0, legendary: true },
   { id: 649, name: 'Genesect', stage: 0, legendary: true },
+  { id: 650, name: 'Chespin', stage: 0, legendary: false },
+  { id: 651, name: 'Quilladin', stage: 1, legendary: false },
+  { id: 652, name: 'Chesnaught', stage: 2, legendary: false },
+  { id: 653, name: 'Fennekin', stage: 0, legendary: false },
+  { id: 654, name: 'Braixen', stage: 1, legendary: false },
+  { id: 655, name: 'Delphox', stage: 2, legendary: false },
+  { id: 656, name: 'Froakie', stage: 0, legendary: false },
+  { id: 657, name: 'Frogadier', stage: 1, legendary: false },
+  { id: 658, name: 'Greninja', stage: 2, legendary: false },
+  { id: 659, name: 'Bunnelby', stage: 0, legendary: false },
+  { id: 660, name: 'Diggersby', stage: 1, legendary: false },
+  { id: 661, name: 'Fletchling', stage: 0, legendary: false },
+  { id: 662, name: 'Fletchinder', stage: 1, legendary: false },
+  { id: 663, name: 'Talonflame', stage: 2, legendary: false },
+  { id: 664, name: 'Scatterbug', stage: 0, legendary: false },
+  { id: 665, name: 'Spewpa', stage: 1, legendary: false },
+  { id: 666, name: 'Vivillon', stage: 2, legendary: false },
+  { id: 667, name: 'Litleo', stage: 0, legendary: false },
+  { id: 668, name: 'Pyroar', stage: 1, legendary: false },
+  { id: 669, name: 'Flabébé', stage: 0, legendary: false },
+  { id: 670, name: 'Floette', stage: 1, legendary: false },
+  { id: 671, name: 'Florges', stage: 2, legendary: false },
+  { id: 672, name: 'Skiddo', stage: 0, legendary: false },
+  { id: 673, name: 'Gogoat', stage: 1, legendary: false },
+  { id: 674, name: 'Pancham', stage: 0, legendary: false },
+  { id: 675, name: 'Pangoro', stage: 1, legendary: false },
+  { id: 676, name: 'Furfrou', stage: 0, legendary: false },
+  { id: 677, name: 'Espurr', stage: 0, legendary: false },
+  { id: 678, name: 'Meowstic', stage: 1, legendary: false },
+  { id: 679, name: 'Honedge', stage: 0, legendary: false },
+  { id: 680, name: 'Doublade', stage: 1, legendary: false },
+  { id: 681, name: 'Aegislash', stage: 2, legendary: false },
+  { id: 682, name: 'Spritzee', stage: 0, legendary: false },
+  { id: 683, name: 'Aromatisse', stage: 1, legendary: false },
+  { id: 684, name: 'Swirlix', stage: 0, legendary: false },
+  { id: 685, name: 'Slurpuff', stage: 1, legendary: false },
+  { id: 686, name: 'Inkay', stage: 0, legendary: false },
+  { id: 687, name: 'Malamar', stage: 1, legendary: false },
+  { id: 688, name: 'Binacle', stage: 0, legendary: false },
+  { id: 689, name: 'Barbaracle', stage: 1, legendary: false },
+  { id: 690, name: 'Skrelp', stage: 0, legendary: false },
+  { id: 691, name: 'Dragalge', stage: 1, legendary: false },
+  { id: 692, name: 'Clauncher', stage: 0, legendary: false },
+  { id: 693, name: 'Clawitzer', stage: 1, legendary: false },
+  { id: 694, name: 'Helioptile', stage: 0, legendary: false },
+  { id: 695, name: 'Heliolisk', stage: 1, legendary: false },
+  { id: 696, name: 'Tyrunt', stage: 0, legendary: false },
+  { id: 697, name: 'Tyrantrum', stage: 1, legendary: false },
+  { id: 698, name: 'Amaura', stage: 0, legendary: false },
+  { id: 699, name: 'Aurorus', stage: 1, legendary: false },
+  { id: 700, name: 'Sylveon', stage: 1, legendary: false },
+  { id: 701, name: 'Hawlucha', stage: 0, legendary: false },
+  { id: 702, name: 'Dedenne', stage: 0, legendary: false },
+  { id: 703, name: 'Carbink', stage: 0, legendary: false },
+  { id: 704, name: 'Goomy', stage: 0, legendary: false },
+  { id: 705, name: 'Sliggoo', stage: 1, legendary: false },
+  { id: 706, name: 'Goodra', stage: 2, legendary: false },
+  { id: 707, name: 'Klefki', stage: 0, legendary: false },
+  { id: 708, name: 'Phantump', stage: 0, legendary: false },
+  { id: 709, name: 'Trevenant', stage: 1, legendary: false },
+  { id: 710, name: 'Pumpkaboo', stage: 0, legendary: false },
+  { id: 711, name: 'Gourgeist', stage: 1, legendary: false },
+  { id: 712, name: 'Bergmite', stage: 0, legendary: false },
+  { id: 713, name: 'Avalugg', stage: 1, legendary: false },
+  { id: 714, name: 'Noibat', stage: 0, legendary: false },
+  { id: 715, name: 'Noivern', stage: 1, legendary: false },
+  { id: 716, name: 'Xerneas', stage: 0, legendary: true },
+  { id: 717, name: 'Yveltal', stage: 0, legendary: true },
+  { id: 718, name: 'Zygarde', stage: 0, legendary: true },
+  { id: 719, name: 'Diancie', stage: 0, legendary: true },
+  { id: 720, name: 'Hoopa', stage: 0, legendary: true },
+  { id: 721, name: 'Volcanion', stage: 0, legendary: true },
 ];
 
 export type Region = 'Alola' | 'Galar';
